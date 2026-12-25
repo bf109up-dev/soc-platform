@@ -11,6 +11,7 @@ if [[ "$TARGET" != "buildroot" && "$TARGET" != "yocto" ]]; then
 fi
 
 IMG="${OUT_DIR}/sdcard.img"
+QEMU_IMG="${OUT_DIR}/sdcard-qemu.img"
 KERNEL="${OUT_DIR}/Image"
 DTB="${OUT_DIR}/bcm2710-rpi-3-b.dtb"
 
@@ -24,6 +25,18 @@ if [[ ! -f "$IMG" || ! -f "$KERNEL" || ! -f "$DTB" ]]; then
     exit 1
 fi
 
+# QEMU raspi3b requires SD card image size to be a power of 2 (e.g. 512M, 1G)
+IMG_SIZE="$(stat -c%s "$IMG")"
+POW2_SIZE=$((512 * 1024 * 1024))
+while (( POW2_SIZE < IMG_SIZE )); do
+    POW2_SIZE=$((POW2_SIZE * 2))
+done
+if [[ ! -f "$QEMU_IMG" || "$IMG" -nt "$QEMU_IMG" || "$(stat -c%s "$QEMU_IMG")" -ne "$POW2_SIZE" ]]; then
+    echo "Preparing power-of-2 QEMU SD image: $QEMU_IMG ($((POW2_SIZE / 1024 / 1024)) MiB)"
+    cp --sparse=auto -f "$IMG" "$QEMU_IMG"
+    truncate -s "$POW2_SIZE" "$QEMU_IMG"
+fi
+
 QEMU_CMD=(
     qemu-system-aarch64
     -M raspi3b
@@ -31,8 +44,8 @@ QEMU_CMD=(
     -smp 4
     -kernel "$KERNEL"
     -dtb "$DTB"
-    -drive "file=${IMG},format=raw,if=sd"
-    -append "rw earlycon=pl011,0x3f201000 console=ttyAMA0,115200 root=/dev/mmcblk0p2 rootfstype=ext4 rootwait"
+    -drive "file=${QEMU_IMG},format=raw,if=sd"
+    -append "rw earlycon=pl011,0x3f201000 console=ttyAMA1,115200 root=/dev/mmcblk0p2 rootfstype=ext4 rootwait"
     -nographic
     -no-reboot
 )
@@ -56,8 +69,8 @@ else
         -smp 4 \
         -kernel "$KERNEL" \
         -dtb "$DTB" \
-        -drive "file=${IMG},format=raw,if=sd" \
-        -append "rw earlycon=pl011,0x3f201000 console=ttyAMA0,115200 root=/dev/mmcblk0p2 rootfstype=ext4 rootwait" \
+        -drive "file=${QEMU_IMG},format=raw,if=sd" \
+        -append "rw earlycon=pl011,0x3f201000 console=ttyAMA1,115200 root=/dev/mmcblk0p2 rootfstype=ext4 rootwait" \
         -nographic \
         -no-reboot
 fi
