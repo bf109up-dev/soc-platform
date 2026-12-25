@@ -1,0 +1,22 @@
+# Build artifacts & caches
+out/
+cache/
+upstream/
+
+# Yocto / kas working directories
+targets/yocto/build/
+targets/yocto/repos/
+
+# Buildroot output
+targets/buildroot/output/
+
+# Local secrets & overrides
+.env
+*.local
+wpa_supplicant.conf
+
+# Editor / OS
+.vscode/
+.DS_Store
+*~
+*.swp

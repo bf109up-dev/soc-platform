@@ -1,0 +1,1 @@
+source "$BR2_EXTERNAL_RPI_FW_PATH/package/fw-hello/Config.in"

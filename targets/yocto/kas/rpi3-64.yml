@@ -1,0 +1,57 @@
+header:
+  version: 14
+
+machine: raspberrypi3-64
+distro: rpi-fw
+target: rpi-fw-image
+
+repos:
+  meta-rpi-fw:
+    path: targets/yocto/meta-rpi-fw
+
+  poky:
+    url: https://git.yoctoproject.org/poky
+    branch: scarthgap
+    path: targets/yocto/repos/poky
+    layers:
+      meta:
+      meta-poky:
+      meta-yocto-bsp:
+
+  meta-openembedded:
+    url: https://github.com/openembedded/meta-openembedded.git
+    branch: scarthgap
+    path: targets/yocto/repos/meta-openembedded
+    layers:
+      meta-oe:
+      meta-networking:
+      meta-python:
+
+  meta-raspberrypi:
+    url: https://github.com/agherzan/meta-raspberrypi.git
+    branch: scarthgap
+    path: targets/yocto/repos/meta-raspberrypi
+
+local_conf_header:
+  standard: |
+    CONF_VERSION = "2"
+    PACKAGE_CLASSES = "package_ipk"
+    INIT_MANAGER = "systemd"
+    ENABLE_UART = "1"
+    GPU_MEM = "16"
+    DISABLE_SPLASH = "1"
+    IMAGE_FSTYPES = "wic.bz2 wic"
+    WKS_FILE = "sdimage-raspberrypi.wks"
+    ENABLE_I2C = "1"
+    ENABLE_SPI_BUS = "1"
+  parallelism: |
+    # Tuned for 13 GiB RAM host to prevent OOM during linking
+    BB_NUMBER_THREADS = "8"
+    PARALLEL_MAKE = "-j 8"
+  caches: |
+    DL_DIR = "/workspace/cache/dl"
+    SSTATE_DIR = "/workspace/cache/sstate"
+  dev_features: |
+    EXTRA_IMAGE_FEATURES += "debug-tweaks ssh-server-dropbear"
+    IMAGE_INSTALL:append = " fw-hello iproute2 dhcpcd"
+    LICENSE_FLAGS_ACCEPTED = "synaptics-killswitch"

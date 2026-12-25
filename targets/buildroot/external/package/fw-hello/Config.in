@@ -1,0 +1,4 @@
+config BR2_PACKAGE_FW_HELLO
+	bool "fw-hello"
+	help
+	  Common sample firmware status utility (OS, kernel, memory info).

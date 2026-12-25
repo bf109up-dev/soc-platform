@@ -1,0 +1,14 @@
+# Common Raspberry Pi 3B / 3B+ 64-bit headless configuration
+arm_64bit=1
+enable_uart=1
+
+# Disable splash / rainbow to speed up headless boot
+disable_splash=1
+
+# Basic peripheral buses (enable as needed)
+dtparam=i2c_arm=on
+dtparam=spi=on
+dtparam=audio=off
+
+# Memory split (minimum GPU memory for headless)
+gpu_mem=16

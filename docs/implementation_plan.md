@@ -1,0 +1,188 @@
+# Raspberry Pi 3 멀티 타겟 펌웨어 프로젝트 구축 계획
+
+`/home/yang/work/agy/rpi` 경로에 **Buildroot**와 **Yocto** 두 가지 타겟을 먼저 구축하여 Raspberry Pi 3 실기에서 검증하고, 이후 **Ubuntu**와 **Android** 타겟으로 자연스럽게 확장할 수 있는 펌웨어 프로젝트 설계 및 실행 계획입니다.
+
+---
+
+## 1. 호스트 환경 분석 및 제약사항 반영
+
+현재 개발 머신 환경 점검 결과:
+- **OS / CPU**: Ubuntu x86_64 (Kernel 7.0), **16코어**
+- **메모리**: **RAM 13 GiB** + Swap 15 GiB
+- **디스크**: `/home/yang` 여유 공간 **1.2 TB (NVMe)** — Buildroot, Yocto, Ubuntu, Android(AOSP) 모두 수용 가능
+- **도구**: `docker`, `git`, `python3` 설치됨
+
+> [!IMPORTANT]
+> **호스트 특성에 맞춘 핵심 설계 결정**
+> 1. **Docker 기반 빌드 환경 분리**: 호스트 커널/OS가 최신 버전이므로, Yocto LTS 및 AOSP 빌드 시 호스트 GCC/Python 버전 충돌을 방지하기 위해 타겟별 **Docker 빌드 컨테이너**를 기본으로 구성합니다.
+> 2. **메모리 안전 병렬도 제한 (13 GiB RAM)**: 16코어를 전부 병렬 링크에 사용하면 Yocto/Android 빌드 중 OOM이 발생할 수 있습니다. Yocto는 `BB_NUMBER_THREADS = "8"`, `PARALLEL_MAKE = "-j 8"` 수준으로 기본 제한하고, `cache/` 디렉토리에 `downloads`와 `sstate-cache`를 영구 마운트합니다.
+
+---
+
+## 2. 디렉토리 아키텍처 설계
+
+핵심 원칙은 **공통 자산(`common/`)과 OS별 빌드 시스템(`targets/`)의 완전한 분리**, 그리고 **단일 진입점(`Makefile` / `scripts/`)과 통일된 산출물(`out/`)**입니다.
+
+```text
+/home/yang/work/agy/rpi/
+├── Makefile                    # 통합 빌드/플래싱 진입점 (make buildroot, make yocto 등)
+├── README.md                   # 프로젝트 가이드 및 보드 연결 방법
+├── common/                     # OS 독립적 공통 펌웨어 자산
+│   ├── apps/                   # 커스텀 앱/데몬 소스 (CMake/Meson 기반 → 모든 타겟에서 재사용)
+│   │   └── fw-hello/           # 파이프라인 검증용 샘플 C/C++ 데몬
+│   ├── dts/                    # 커스텀 Device Tree Overlay (.dts)
+│   ├── configs/                # 공통 부트/네트워크/시리얼 설정 템플릿
+│   └── rootfs-common/          # 공통 스크립트, systemd/init 설정 등
+├── targets/                    # OS별 빌드 시스템 (서로 독립적)
+│   ├── buildroot/              # [Phase 1] BR2_EXTERNAL 구조
+│   │   ├── external/           # external.desc, Config.in, external.mk
+│   │   │   ├── board/rpi3/     # genimage.cfg, post-build.sh, post-image.sh, config.txt
+│   │   │   ├── configs/        # rpi3_fw_defconfig
+│   │   │   └── package/        # common/apps 연동 Buildroot 패키지
+│   │   └── build.sh
+│   ├── yocto/                  # [Phase 2] kas + 커스텀 메타 레이어 구조
+│   │   ├── kas/                # rpi3-64.yml (레이어 버전·설정 선언적 관리)
+│   │   └── meta-rpi-fw/        # 커스텀 레이어 (distro, image, common/apps 레시피)
+│   ├── ubuntu/                 # [Phase 3 확장] mmdebstrap/debootstrap + RPi 커널 + genimage
+│   └── android/                # [Phase 4 확장] AOSP/raspberry-vanilla local_manifests + device overlay
+├── docker/                     # 타겟별 재현 가능한 빌드 환경 Dockerfile
+│   ├── buildroot.Dockerfile    # Ubuntu 24.04 기반 Buildroot 빌드 이미지
+│   └── yocto.Dockerfile        # Ubuntu 22.04/24.04 + kas 기반 Yocto 빌드 이미지
+├── scripts/                    # 공통 유틸리티
+│   ├── flash.sh                # SD 카드 안전 플래싱 (디바이스 확인 + bmaptool/dd + sync)
+│   ├── qemu.sh                 # QEMU (raspi3b) 사전 부팅 테스트 실행 스크립트
+│   ├── serial.sh               # UART 시리얼 콘솔 접속 도우미 (115200 8N1)
+│   └── check-host.sh           # 호스트 환경/권한/디스크 점검
+├── upstream/                   # (git submodule 또는 스크립트 관리) buildroot 등 업스트림 소스
+├── cache/                      # (.gitignore) 공유 다운로드/빌드 캐시
+│   ├── dl/                     # Buildroot/Yocto 다운로드 소스 캐시
+│   ├── sstate/                 # Yocto sstate-cache
+│   └── ccache/                 # 컴파일러 캐시
+└── out/                        # (.gitignore) 통일된 최종 부팅 이미지 출력 경로
+    ├── buildroot/sdcard.img
+    └── yocto/sdcard.img
+```
+
+```mermaid
+flowchart LR
+    Common["common/ (앱, DTS, 설정)"]
+    BR["targets/buildroot (BR2_EXTERNAL)"]
+    Yocto["targets/yocto (kas + meta-rpi-fw)"]
+    Ubuntu["targets/ubuntu (확장 예정)"]
+    Android["targets/android (확장 예정)"]
+    Out["out/<target>/sdcard.img"]
+    RPi3["Raspberry Pi 3 실기 검증 (UART / SSH)"]
+
+    Common --> BR & Yocto & Ubuntu & Android
+    BR & Yocto --> Out
+    Ubuntu -.-> Out
+    Android -.-> Out
+    Out -->|"scripts/flash.sh"| RPi3
+```
+
+---
+
+## 3. 단계별 실행 로드맵
+
+### Phase 0: 프로젝트 스캐폴딩 및 공통 인프라 구축
+- `/home/yang/work/agy/rpi` Git 저장소 초기화 및 위 디렉토리 구조 생성
+- `.gitignore` 구성 (`cache/`, `out/`, 빌드 임시 디렉토리 제외)
+- 공통 샘플 앱 `common/apps/fw-hello` 작성 (CMake 기반, 부팅 시 시스템 정보 및 버전 출력 → Buildroot/Yocto 양쪽에서 동일 소스를 빌드·실행하는 E2E 검증용)
+- 타겟별 Docker 빌드 환경(`docker/buildroot.Dockerfile`, `docker/yocto.Dockerfile`) 및 통합 `Makefile` 구성
+- SD 카드 안전 플래싱 스크립트(`scripts/flash.sh`) 작성
+
+### Phase 1: Buildroot 타겟 구현 및 RPi 3 실기 검증 (빠른 Bring-up)
+Yocto보다 빌드 시간이 훨씬 짧아(최초 15~30분) 하드웨어 Bring-up 및 파이프라인 검증에 가장 적합합니다.
+- **기반**: Buildroot LTS (예: `2025.02.x` 또는 최신 LTS) + `BR2_EXTERNAL` 방식 적용
+- **아키텍처**: 64-bit (`aarch64`, `raspberrypi3_64_defconfig` 기반 커스텀 `rpi3_fw_defconfig`)
+- **기본 기능 포함**:
+  - UART 시리얼 콘솔 활성화 (`enable_uart=1`, GPIO 14/15)
+  - 유선 Ethernet + Wi-Fi 펌웨어(`rpi-wifi-firmware`) + SSH(`openssh` 또는 `dropbear`)
+  - `common/apps/fw-hello` Buildroot 패키지로 통합 및 부팅 시 자동 실행/확인
+- **검증**:
+  1. `make buildroot` 실행 → `out/buildroot/sdcard.img` 생성
+  2. `scripts/flash.sh out/buildroot/sdcard.img /dev/sdX`로 SD 카드 굽기
+  3. RPi 3 부팅 후 UART/SSH 접속, 네트워크 및 `fw-hello` 실행 확인
+
+### Phase 2: Yocto 타겟 구현 및 RPi 3 실기 검증 (상용/확장형 리눅스)
+패키지 관리, 레이어 확장, OTA/보안 확장에 유리한 Yocto 환경을 구축합니다.
+- **기반**: Yocto LTS (`scarthgap` 5.0) + `meta-raspberrypi` + `meta-openembedded`
+- **관리 도구**: **`kas`** YAML(`targets/yocto/kas/rpi3-64.yml`)로 레이어 리비전과 `local.conf` 설정을 선언적으로 관리
+- **커스텀 레이어 `meta-rpi-fw`**:
+  - `MACHINE = "raspberrypi3-64"`
+  - `ENABLE_UART = "1"`, `systemd` init, SSH/네트워크/Wi-Fi 펌웨어 포함
+  - 커스텀 이미지 레시피 `rpi-fw-image.bb` 작성
+  - `common/apps/fw-hello`를 빌드하는 BitBake 레시피(`fw-hello.bb`) 추가
+- **메모리/캐시 최적화**:
+  - `DL_DIR` → `cache/dl`, `SSTATE_DIR` → `cache/sstate` 연결
+  - `BB_NUMBER_THREADS = "8"`, `PARALLEL_MAKE = "-j 8"` 설정
+- **검증**:
+  1. `make yocto` 실행 → `out/yocto/sdcard.img` (`.wic` 변환/링크) 생성
+  2. SD 카드 플래싱 후 RPi 3 실기 부팅, UART/SSH 및 `fw-hello` 동작 확인
+
+### Phase 3 (향후 확장): Ubuntu 타겟
+- `mmdebstrap` 또는 Ubuntu Base(24.04 LTS arm64) + RPi 공식 커널/부트로더 조합으로 최소 Ubuntu 루트파일시스템 자동 생성
+- `common/apps`를 `.deb` 패키지로 패키징하여 설치, `genimage`로 동일한 `out/ubuntu/sdcard.img` 포맷 출력
+
+### Phase 4 (향후 확장): Android 타겟
+- `raspberry-vanilla` / LineageOS 기반 AOSP 매니페스트 연동 (`targets/android/local_manifests/`)
+- `common/apps`는 Android NDK 또는 Soong(`Android.bp`)으로 네이티브 서비스 통합
+
+> [!WARNING]
+> **RPi 3 하드웨어 메모리 제약 (1 GB RAM) 참고**
+> Raspberry Pi 3는 RAM이 1 GB이므로 Buildroot, Yocto(CLI/경량 GUI), Ubuntu Server는 쾌적하게 동작하지만, 최신 Android(AOSP 13~15)는 1 GB 환경에서 메모리 제약이 큽니다. 추후 Android 확장 시 경량 구성(Android Go 설정 또는 RPi 3 지원 안정 버전)을 선택하거나 RPi 4/5로 보드 타겟을 병행 확장하는 방안을 권장합니다.
+
+---
+
+## 4. RPi 3 실기 테스트 체크리스트 (공통 검증 기준)
+
+각 타겟 이미지를 SD 카드에 구운 뒤 아래 항목을 동일 기준으로 검증합니다:
+1. **부팅 확인**: UART 시리얼 콘솔(115200bps)로 부트로더 → 커널 → 로그인 프롬프트 확인
+2. **네트워크 확인**: Ethernet DHCP 및 Wi-Fi 연결, 호스트에서 SSH 접속 확인
+3. **공통 앱 확인**: `fw-hello` 실행 및 타겟 메타데이터(OS 종류, 빌드 버전, 커널 버전) 출력 확인
+4. **하드웨어 기본 점검**: CPU/메모리 인식, GPIO/I2C/SPI 디바이스 노드 활성화 확인
+
+---
+
+## 5. 단계별 역할 분담 (코드 준비 / 빌드 / 실행)
+
+### 1) 코드 준비 단계
+| 구분 | 할 일 |
+| --- | --- |
+| **👤 사용자가 할 일** | • 6절의 초기 설정 확정 (RPi 3B/3B+ 모델, 64-bit 여부, 헤드리스/GUI, Docker 사용 여부, QEMU 포함 여부)<br>• (선택) Wi-Fi 사용 시 SSID/비밀번호 제공 또는 설정 파일에 직접 입력<br>• (선택) SSH 접속에 사용할 공개키(`~/.ssh/id_ed25519.pub`) 지정<br>• 생성된 디렉토리 구조 및 설정 검토/피드백 |
+| **🤖 Agent가 할 일** | • Git 저장소 초기화 및 디렉토리 구조, `.gitignore`, `Makefile`, `README.md` 생성<br>• 공통 샘플 앱(`common/apps/fw-hello`) 작성<br>• Docker 빌드 환경(`buildroot.Dockerfile`, `yocto.Dockerfile`) 및 유틸리티 스크립트(`flash.sh`, `serial.sh`, `check-host.sh`) 작성<br>• Buildroot(`BR2_EXTERNAL`, `rpi3_fw_defconfig`, `genimage.cfg`) 및 Yocto(`kas` YAML, `meta-rpi-fw`, 레시피) 설정 파일 작성 및 업스트림 소스 다운로드 |
+
+### 2) 빌드 단계
+| 구분 | 할 일 |
+| --- | --- |
+| **👤 사용자가 할 일** | • Docker 권한이 없는 경우 `docker` 그룹 추가 또는 `sudo` 인증<br>• 빌드 중 어댑터(AC) 연결 및 PC 전원 유지 *(자동 절전 모드는 이미 해제됨)*<br>• 빌드 중 추가 패키지나 커스텀 요구사항이 생기면 전달 |
+| **🤖 Agent가 할 일** | • Docker 빌드 이미지 생성<br>• 호스트 메모리(13 GiB)에 맞춘 병렬도(`BB_NUMBER_THREADS = "8"`, `PARALLEL_MAKE = "-j 8"`) 및 공유 캐시(`cache/dl`, `cache/sstate`) 적용<br>• `make buildroot` / `make yocto` 빌드 실행 및 발생 에러 자동 분석·수정<br>• 최종 이미지(`out/buildroot/sdcard.img`, `out/yocto/sdcard.img`) 생성 및 파티션/무결성 확인 |
+
+### 3) 실행 및 검증 단계
+| 구분 | 할 일 |
+| --- | --- |
+| **👤 사용자가 할 일** | • **microSD 카드를 PC 리더기에 삽입**<br>• **플래싱 대상 디바이스(`/dev/sdX`) 최종 확인 및 승인** (데이터 삭제 방지)<br>• 필요 시 `sudo` 비밀번호 입력 후 플래싱 완료된 SD 카드 분리<br>• **RPi 3에 SD 카드 삽입 및 하드웨어 연결** (전원, USB-UART TX/RX/GND, Ethernet, 필요 시 HDMI)<br>• 부팅 로그·SSH 접속 확인 및 이상 증상/에러 로그 전달 |
+| **🤖 Agent가 할 일** | • `lsblk`로 후보 디바이스 확인 및 체크섬/플래싱 명령 준비<br>• 실기 테스트 전 호스트에서 `qemu-system-aarch64` (`-M raspi3b`)로 사전 부팅 테스트 실행<br>• UART 시리얼 접속 명령 안내 (`scripts/serial.sh`)<br>• 전달받은 부팅/커널/네트워크 로그 분석 후 설정 수정 및 재빌드 |
+
+> [!TIP]
+> **안전 원칙**: Agent는 SD 카드에 직접 쓰기(`dd`, `bmaptool`)를 임의로 실행하지 않습니다. 반드시 사용자가 대상 디바이스(`/dev/sdX`)를 확인하고 승인한 뒤에만 플래싱을 진행합니다.
+
+---
+
+## 6. 확정된 코드 준비 및 빌드 요구사항
+
+| 항목 | 확정 내용 | 비고 |
+| --- | --- | --- |
+| **보드 / 아키텍처** | **Raspberry Pi 3B / 3B+ 공용, 64-bit (`aarch64`)** | Buildroot: `raspberrypi3_64` 기반, Yocto: `raspberrypi3-64` |
+| **1차 구성 범위** | **헤드리스 (CLI)** | 모니터/GUI 없이 UART 시리얼 + SSH 콘솔 중심 |
+| **빌드 환경** | **Docker 컨테이너 기반 빌드** | 호스트 `docker` 그룹 권한 확인 완료 (`DOCKER_OK`) |
+| **테스트 방식** | **실기 SD 카드 테스트 + QEMU (`raspi3b`) 사전 부팅 테스트** | `scripts/qemu.sh` 및 `make qemu-*` 타겟 제공 (Docker 또는 호스트 `qemu-system-aarch64` 활용) |
+| **네트워크 초기 설정** | **유선 Ethernet (DHCP) 우선** | Wi-Fi 설정은 추후 추가 |
+| **전원 설정 (호스트)** | **어댑터(AC) 연결 시 자동 절전 해제 완료** | `sleep-inactive-ac-type = 'nothing'`, `sleep-inactive-ac-timeout = 0` |
+| **병렬도 / 캐시 정책** | `BB_NUMBER_THREADS = "8"`, `PARALLEL_MAKE = "-j 8"` | 13 GiB RAM OOM 방지, `cache/dl` 및 `cache/sstate` 영구 마운트 |
+| **SSH 인증** | 초기 비밀번호 로그인 (추후 공개키 등록 가능) | 현재 호스트에 `~/.ssh/*.pub` 없음 |
+| **SD 카드 안전 원칙** | 자동 쓰기 금지, 사용자 `/dev/sdX` 최종 확인 후 플래싱 | `scripts/flash.sh`에서 확인 절차 포함 |
+
+### 향후 확장 예정 타겟 (1차 범위 제외)
+- **Phase 3**: Ubuntu (`mmdebstrap` / Ubuntu Base + RPi 커널)
+- **Phase 4**: Android (AOSP / `raspberry-vanilla` 기반, RPi 3 1 GB RAM 제약 고려)
