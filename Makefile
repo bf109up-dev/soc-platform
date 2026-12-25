@@ -33,10 +33,10 @@ docker-yocto:
 	docker build -t rpi-fw-yocto:latest -f docker/yocto.Dockerfile docker/
 
 buildroot: docker-buildroot
-	@./targets/buildroot/build.sh
+	@./scripts/log-build.sh buildroot ./targets/buildroot/build.sh
 
 yocto: docker-yocto
-	@./targets/yocto/build.sh
+	@./scripts/log-build.sh yocto ./targets/yocto/build.sh
 
 qemu-buildroot:
 	@./scripts/qemu.sh buildroot
