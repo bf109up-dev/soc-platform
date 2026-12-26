@@ -94,7 +94,13 @@ flowchart LR
 └──────────────┴──────────────┴──────────────┴───────────────────┴──────────────┘
 ```
 
-- **평소 업데이트**: 실행 중이지 않은 슬롯(`A ↔ B`)에 `RAUC` / `SWUpdate` 번들을 기록 후 재부팅
+- **왜 `p1`을 고정하는가 (RPi 3 제약 & 부트 영역 분리)**:
+  - RPi 3 Boot ROM은 **첫 번째 FAT32 파티션(`p1`)**에서만 펌웨어와 `U-Boot`를 읽을 수 있고, FAT32는 저널링이 없어 쓰기 중 전원 차단 시 브릭(brick) 위험이 큽니다.
+  - 따라서 **`p1`에는 최소 부트로더만 고정**합니다: `bootcode.bin`, `start.elf`, `fixup.dat`, `config.txt`, `u-boot.bin`, `boot.scr`, `uboot.env`
+  - 대신 **커널(`Image`), DTB(`*.dtb`), 오버레이, (선택) FIT 이미지(`fitImage`)는 각 슬롯(`p2`, `p3`, `p4`)의 `/boot/`에 포함**시킵니다. `U-Boot`가 `ext4load`로 선택된 슬롯 내부의 커널·DTB를 직접 로드하므로, **커널 + DTB + rootfs가 함께 원자적으로 A/B 업데이트·롤백**되며 `Buildroot(6.6.28) ↔ Yocto(6.6.63)` 커널 전환도 문제없이 동작합니다.
+- **드물게 `p1`(U-Boot / RPi 펌웨어) 자체를 업데이트해야 할 때**:
+  - 일반 A/B 슬롯 업데이트에는 포함하지 않고, 보안 패치/버그 수정 등으로 필요할 때만 **별도 체크섬 검증 업데이트 또는 `p4 (recovery)`에서 원격 교체**합니다.
+- **평소 업데이트**: 실행 중이지 않은 슬롯(`A ↔ B`)에 `RAUC` / `SWUpdate` 번들(커널+DTB+rootfs)을 기록 후 재부팅
 - **자동 롤백**: `boot_left` 카운트 소진 시 이전 슬롯(`A ↔ B`)으로 자동 복귀
 - **Recovery 복구**: A·B 모두 실패하거나 `fw_setenv boot_target recovery` / UART `run boot_recovery` 진입 시, `p4 (recovery, RO Buildroot 최소 OS)`로 부팅해 `T440s` SSH/UART에서 `p2`/`p3` 원격 재플래싱 (`Buildroot ↔ Yocto` 전환 포함)
 - **공유 데이터(`p5`)**: 설정 파일, AI 모델(`.tflite`), 로그는 업데이트와 분리해 보존
@@ -143,10 +149,10 @@ Yocto보다 빌드 시간이 훨씬 짧아(최초 15~30분) 하드웨어 Bring-u
 원격 환경에서 SD 카드 탈착 없이 안전하게 펌웨어 업데이트·롤백·타겟 전환(`Buildroot ↔ Yocto`)·복구를 수행할 수 있도록 2-1절의 5파티션 구조를 실제 빌드/부트 파이프라인에 통합합니다.
 
 - **파티션 레이아웃 통일 (`genimage` / `wic`)**:
-  - `p1` (`boot`, FAT32, 64MB): RPi 펌웨어 + **U-Boot** + `boot.scr` (업데이트 시 변경하지 않음)
-  - `p2` (`rootfs_A`, ext4): 슬롯 A (Buildroot 또는 Yocto)
-  - `p3` (`rootfs_B`, ext4): 슬롯 B (Buildroot 또는 Yocto)
-  - `p4` (`recovery`, ext4 RO): Buildroot 최소 복구 OS (`dropbear` + `dhcpcd` + `dd` + `rauc` + `u-boot-tools`)
+  - `p1` (`boot`, FAT32, 64MB, **고정**): RPi 펌웨어(`bootcode.bin`, `start.elf`, `fixup.dat`, `config.txt`) + **U-Boot** + `boot.scr` + `uboot.env` (업데이트 시 변경하지 않음)
+  - `p2` (`rootfs_A`, ext4): 슬롯 A — **rootfs + `/boot/` (커널 `Image`, DTB, 오버레이 / `fitImage`)**
+  - `p3` (`rootfs_B`, ext4): 슬롯 B — **rootfs + `/boot/` (커널 `Image`, DTB, 오버레이 / `fitImage`)**
+  - `p4` (`recovery`, ext4 RO): Buildroot 최소 복구 OS + 자체 `/boot/` (`dropbear` + `dhcpcd` + `dd` + `rauc` + `u-boot-tools`)
   - `p5` (`data`, ext4, 나머지): 설정, 모델, 로그 등 영구 데이터 (마운트 `/data`)
 - **부트로더 & 자동 롤백 (`U-Boot` + `uboot.env`)**:
   - `u-boot` 환경 변수: `boot_order`, `boot_target` (`A`/`B`/`recovery`), `boot_a_left`, `boot_b_left` (기본값 `3`), `upgrade_available`

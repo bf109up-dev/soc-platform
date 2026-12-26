@@ -3,7 +3,7 @@
 Raspberry Pi 3B / 3B+ (64-bit `aarch64`, headless)용 멀티 타겟 펌웨어 프로젝트입니다.
 우선 **Buildroot**와 **Yocto (`scarthgap`)** 두 가지 타겟을 구축하고, 추후 **Ubuntu**와 **Android**로 확장할 수 있도록 설계되어 있습니다.
 
-상세 아키텍처와 요구사항은 [docs/implementation_plan.md](docs/implementation_plan.md)를 참고하세요.
+상세 아키텍처와 요구사항은 [docs/implementation_plan.md](docs/implementation_plan.md), 원격 디버그 환경(`T14 → T440s → RPi`) 및 `A/B + Recovery` 구성은 [docs/remote_debug_environment.md](docs/remote_debug_environment.md)를 참고하세요.
 
 ## 디렉토리 구조
 

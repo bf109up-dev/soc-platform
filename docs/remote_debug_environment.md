@@ -28,31 +28,56 @@
 
 ---
 
-## 3. 원격 빌드·배포·디버깅 자동화 흐름
+## 3. 기본 파티션 및 업데이트 구조 (`U-Boot + A/B + Recovery`)
+
+개발·원격 운영의 기본 SD카드 구조로 **A/B 슬롯 + 읽기 전용 Recovery + 공유 Data**를 사용합니다. (`p1` boot 파티션은 업데이트 시 건드리지 않고 고정 유지합니다.)
+
+```text
+┌──────────────┬──────────────┬──────────────┬───────────────────┬──────────────┐
+│ p1: boot     │ p2: rootfs_A │ p3: rootfs_B │ p4: recovery (RO) │ p5: data     │
+│ FAT32 (64MB) │ ext4         │ ext4         │ Buildroot 최소 OS │ ext4 (나머지) │
+│ U-Boot       │ 슬롯 A       │ 슬롯 B       │ SSH + dd + rauc   │ 설정/모델/로그│
+└──────────────┴──────────────┴──────────────┴───────────────────┴──────────────┘
+```
+
+| 단계 | 동작 | 진입 조건 |
+| :--- | :--- | :--- |
+| **1. 평소 업데이트** | 실행 중이지 않은 슬롯(`A ↔ B`)에 `.raucb`/`.swu` 기록 후 전환 | `T14` → `T440s` → `RPi` OTA 배포 |
+| **2. 자동 롤백** | `boot_left` 카운트 소진 시 이전 슬롯(`A ↔ B`)으로 자동 복귀 | 새 슬롯 부팅 실패 / 커널 패닉 |
+| **3. Recovery 복구** | `p4 (recovery, RO)`로 부팅 후 `T440s` SSH/UART로 `p2`/`p3` 재플래싱 | `A`/`B` 모두 실패, `fw_setenv boot_target recovery`, 또는 UART `run boot_recovery` |
+
+> [!TIP]
+> - **`p4 (recovery)`**는 초경량 **Buildroot (`~30~60 MB`, Read-Only)** 이미지(`dropbear` SSH + `dhcpcd` + `dd` + `rauc`)로 고정해 두면, 별도 `SD-MUX` 장비 없이도 원격 복구 및 `Buildroot ↔ Yocto` 슬롯 전환이 가능합니다.
+> - **외부 원격 접속(선택)**: 집 밖에서 접속할 때는 공유기 포트를 여는 대신 **`DS220+`에 Tailscale**을 올려 중계 서버로 활용할 수 있습니다.
+
+---
+
+## 4. 원격 빌드·배포·디버깅 자동화 흐름
 
 ```mermaid
 sequenceDiagram
     participant T14 as T14 (Antigravity)
     participant T440 as T440s (게이트웨이)
-    participant RPI as RPi 3 / 4 (타겟)
+    participant RPI as RPi 3 / 4 (U-Boot + A/B + Recovery)
     participant PLUG as 스마트 플러그
 
-    T14->>T14: 코드 수정 및 Docker 크로스 빌드
-    T14->>T440: rsync로 바이너리 / 펌웨어 전송
-    T440->>RPI: SSH로 파일 배포 및 앱 재시작 (또는 커널 갱신)
+    T14->>T14: 코드 수정 및 Docker 빌드 (앱 또는 A/B 번들)
+    T14->>T440: rsync로 바이너리 / 업데이트 번들 전송
+    T440->>RPI: SSH로 비활성 슬롯(A↔B) 설치 및 reboot
     T14->>T440: tail -n 200 ~/logs/rpi3-uart.log 조회
-    alt 정상 부팅 및 응답 있음
-        T440-->>T14: 부팅 / 추론 FPS / 로그 반환
-    else 커널 패닉 / SSH 먹통
-        T14->>PLUG: 전원 OFF -> 5초 대기 -> ON
+    alt 새 슬롯 부팅 성공
+        RPI-->>T440: 정상 기동 확인 -> mark-good 확정
+    else 새 슬롯 부팅 실패
+        RPI-->>RPI: U-Boot 자동 롤백 (이전 슬롯) 또는 Recovery 부팅
+        T14->>PLUG: 먹통 시에만 전원 OFF -> 5초 대기 -> ON
         PLUG-->>RPI: 강제 재부팅
-        T14->>T440: UART 부팅 로그 재확인
+        T14->>T440: UART 로그 재확인 / Recovery 원격 복구
     end
 ```
 
 ---
 
-## 4. 향후 확장 옵션 (필요 시)
+## 5. 향후 확장 옵션 (필요 시)
 
 - **RPi 4 업그레이드**: USB 3.0 × 2 분리 + GbE 분리 + Cortex-A72 + RAM 2/4/8 GB → `YOLOv5s` 및 웹 스트리밍 여유 확보
 - **VLM 연동 (하이브리드)**:
@@ -61,11 +86,12 @@ sequenceDiagram
 
 ---
 
-## 5. 초기 세팅 체크리스트
+## 6. 초기 세팅 체크리스트
 
 - [ ] Antigravity **Projects**에 `/home/yang/work/agy/rpi` 등록
 - [ ] T440s에 Linux / `sshd` / 절전 해제 및 T14 → T440s SSH 키 인증 설정
-- [ ] T440s USB-to-TTL (`3.3V`) 연결 및 `rpi3-uart.log` 상시 로깅 `systemd` 서비스 등록
+- [ ] T440s USB-to-TTL 연결 및 `rpi3-uart.log` 상시 로깅 `systemd` 서비스 등록
+- [ ] **`U-Boot + A/B + Recovery` (`p1`~`p5`)** 파티션 레이아웃 및 `p4 (recovery)` Read-Only Buildroot 이미지 구성
 - [ ] RPi 3 `eth0` 유선 LAN 연결 및 DHCP IP / SSH 접속 확인
 - [ ] (선택) SmartThings 앱에 AIPM(`서버 기타`) 연동 후 T14 `~/.config/smartthings/env` 토큰 저장 (`chmod 600`)
 - [ ] `common/apps/coral-cam/` (V4L2 + `libedgetpu`) 및 Buildroot/Yocto 패키지 추가
