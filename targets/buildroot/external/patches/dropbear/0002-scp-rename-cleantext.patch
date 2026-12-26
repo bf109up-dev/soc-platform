@@ -1,10 +1,12 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: soc-platform <dev@local>
-Date: Sat, 26 Dec 2026 17:00:00 +0900
+Date: Sat, 26 Dec 2026 21:30:00 +0900
 Subject: [PATCH] scp: rename static cleantext() to scp_cleantext()
 
-Avoid symbol collision with cleantext() declared in dbutil.h on
-dropbear 2026.95 when building with Buildroot 2025.02.x.
+Buildroot's 0001-scp-fix-build-with-gcc-14.x.patch includes dbutil.h in
+src/scp.c, which declares non-static cleantext(). Rename scp.c's local
+static cleantext() to scp_cleantext() to resolve the collision on
+dropbear 2026.95.
 
 Signed-off-by: soc-platform <dev@local>
 ---
@@ -14,15 +16,7 @@ Signed-off-by: soc-platform <dev@local>
 diff --git a/src/scp.c b/src/scp.c
 --- a/src/scp.c
 +++ b/src/scp.c
-@@ -81,6 +81,7 @@
- #include "compat.h"
- #include "scpmisc.h"
- #include "progressmeter.h"
-+#include "dbutil.h"
- 
- void bwlimit(int);
- 
-@@ -109,7 +110,7 @@
+@@ -110,7 +110,7 @@
   * characters) into clean text.
   * Only ascii (7 bit) characters are allowed.
   * Set allow_whitespace to allow \n and \t. */
@@ -31,7 +25,7 @@ diff --git a/src/scp.c b/src/scp.c
  
  	unsigned int i, j;
  	unsigned char c;
-@@ -1166,7 +1167,7 @@
+@@ -1167,7 +1167,7 @@
  
  		if (buf[0] == '\01' || buf[0] == '\02') {
  			if (iamremote == 0) {
@@ -40,7 +34,7 @@ diff --git a/src/scp.c b/src/scp.c
  				(void) atomicio(vwrite, STDERR_FILENO,
  				    buf + 1, strlen(buf + 1));
  			}
-@@ -1447,7 +1448,7 @@
+@@ -1448,7 +1448,7 @@
  		*cp = '\0';
  
  		if (!iamremote) {
@@ -49,7 +43,7 @@ diff --git a/src/scp.c b/src/scp.c
  			(void) atomicio(vwrite, STDERR_FILENO, rbuf, strlen(rbuf));
  		}
  		++errs;
-@@ -1481,8 +1482,8 @@
+@@ -1482,8 +1482,8 @@
  	va_start(ap, fmt);
  	vsnprintf(buf, sizeof(buf), fmt, ap);
  	va_end(ap);

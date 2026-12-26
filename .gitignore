@@ -5,10 +5,12 @@ upstream/
 
 # Yocto / kas working directories
 targets/yocto/build/
+targets/yocto/build-*/
 targets/yocto/repos/
 
 # Buildroot output
 targets/buildroot/output/
+targets/buildroot/output-*/
 
 # Local secrets & overrides
 .env
