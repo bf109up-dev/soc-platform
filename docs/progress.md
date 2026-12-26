@@ -1,6 +1,6 @@
 # SoC 공용플랫폼 진행 현황판 (`progress.md`)
 
-> 최종 업데이트: 2026-12-26 21:58 KST  
+> 최종 업데이트: 2026-12-27 08:59 KST  
 > 설계·로드맵 기준서: [implementation_plan.md](implementation_plan.md) | 아키텍처 검토: [soc_platform_review.md](soc_platform_review.md)  
 > 승계 이력: `RPI 개발` 채팅(보관/Archived, Phase 0~2 기준선) · `SoC 공용플랫폼 개발 검토` 채팅(이전 후 삭제)
 
@@ -10,7 +10,7 @@
 | :--- | :---: | :---: | :---: | :---: | :--- |
 | **RPi 3B/3B+** (`BCM2710` / `aarch64`) | 1 GB | ✅ 실기 완료 | ✅ 실기 완료 | ⏳ 다음 단계 (Phase 2.5) | Phase 0~2 기준선 |
 | **ODROID-C2** (`S905` / `aarch64`) | 2 GB | ✅ 빌드 완료 (실기 대기) | ⏳ 예정 | ⏳ 예정 | Amlogic `BL1/BL2/FIP` + `U-Boot 2025.01`, `p1` 16M |
-| **ODROID-XU4** (`Exynos5422` / `armv7l`) | 2 GB | 📝 스캐폴드 (2순위) | ⏳ 예정 | ⏳ 예정 | 32-bit 멀티 아키텍처 + Exynos `BL1/BL2/TZSW` |
+| **ODROID-XU4** (`Exynos5422` / `armv7l`) | 2 GB | ✅ 빌드 완료 (실기 대기) | ⏳ 예정 | ⏳ 예정 | 32-bit `armhf` + `U-Boot 2025.01`, `p1` 16M (`BL1/BL2/TZSW` 별도 fusing) |
 | **ODROID-C1** (`S805` / `armv7l`) | 1 GB | 📝 스캐폴드 (3순위) | ➖ 제외 권장 | ⏳ 예정 | mainline `meson8b` 헤드리스 검증 우선 |
 
 ---
@@ -66,7 +66,8 @@
 ### B. ODROID Buildroot 첫 빌드 & 실기 확장
 - [x] `ODROID-C2` (`S905`, `aarch64`): `make buildroot BOARD=odroid-c2` 빌드 성공 (`out/odroid-c2/buildroot/sdcard.img`, 336 MiB, `Image` 37 MiB, `BL1/BL2/FIP + U-Boot 2025.01`, `p1` `16 MiB` 정렬, `fw-hello` `aarch64` 확인)
 - [ ] `ODROID-C2` 실기 SD 플래싱 및 UART(`ttyAML0`) / SSH / `fw-hello` 부팅 검증
-- [ ] `ODROID-XU4` (`Exynos5422`, `armv7l`): `make buildroot BOARD=odroid-xu4` 빌드 및 `BL1/BL2/TZSW` fusing 연동
+- [x] `ODROID-XU4` (`Exynos5422`, `armv7l`): `make buildroot BOARD=odroid-xu4` 빌드 성공 (`out/odroid-xu4/buildroot/sdcard.img`, 336 MiB, `zImage` 8.3 MiB, `u-boot.bin` 544 KiB, `p1` `16 MiB` 정렬, `fw-hello` `armhf` 확인)
+- [ ] `ODROID-XU4` 실기용 Hardkernel 서명 `BL1/BL2/TZSW` fusing 연동 및 UART(`ttySAC2`) 부팅 검증
 - [ ] `ODROID-C1` (`S805`, `armv7l`): `make buildroot BOARD=odroid-c1` 빌드 및 mainline `meson8b` 검증
 
 ### C. 선택 / 후속 확장
@@ -79,8 +80,8 @@
 
 ## 5. 최근 Git 커밋 이력
 
+- `81c80c4` `feat(odroid-c2): complete Buildroot build with Amlogic BL1/BL2/FIP, U-Boot 2025.01, and 16M-aligned layout`
 - `5d08f62` `docs: expand Phase A with detailed ODROID Buildroot and Yocto build plan`
 - `56671f9` `docs: rename status.md to progress.md and align plan paths`
 - `a2662b0` `chore(platform): persist dropbear patch, pin kas SHAs, enable ttyAMA1, and update status`
 - `49435f1` `feat(platform): add BOARD axis, split Yocto layers, scaffold ODROID C2/XU4/C1, and prep soc-platform rename`
-- `b797bd1` `docs: add SoC platform review and update docs for ODROID C2/XU4/C1 migration`

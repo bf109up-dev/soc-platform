@@ -62,7 +62,7 @@
 | --- | --- | --- | --- | --- | --- |
 | **ODROID-C2** (`aarch64`) | Buildroot | 1~4차 | 0m 7s / 17m 12s / 0m 16s / 3m 21s | ❌ 실패 | `BR2_TARGET_UBOOT_BOARD_DEFCONFIG` 미지정 → `dropbear` 패치 중복(`0001` → `0002` 재작성) → `uboot` `host-gnutls` 누락(`BR2_TARGET_UBOOT_NEEDS_GNUTLS=y`) |
 | **ODROID-C2** (`aarch64`) | Buildroot | **5차** | **22m 54s** | ✅ 완료 (`exit 0`) | `out/odroid-c2/buildroot/sdcard.img` (336 MiB), `Image` (37 MiB), `meson-gxbb-odroidc2.dtb`, `BL1/BL2/FIP + U-Boot 2025.01`, `p1` 16 MiB 정렬, `fw-hello` (`ELF 64-bit aarch64`, Linux 6.12) |
-| **ODROID-XU4** (`armv7l`) | Buildroot | - | - | ⏳ 대기 | 2순위 마이그레이션 |
+| **ODROID-XU4** (`armv7l`) | Buildroot | **1차** | **30m 54s** | ✅ 완료 (`exit 0`) | `out/odroid-xu4/buildroot/sdcard.img` (336 MiB), `zImage` (8.3 MiB), `exynos5422-odroidxu4.dtb` (64 KiB), `u-boot.bin` (544 KiB, `odroid-xu3`), `p1` 16 MiB 정렬, `fw-hello` (`ELF 32-bit armhf`, Linux 6.12) |
 | **ODROID-C1** (`armv7l`) | Buildroot | - | - | ⏳ 대기 | 3순위 마이그레이션 (Yocto 제외 권장) |
 
 ---
