@@ -1,6 +1,6 @@
-# Raspberry Pi 3 멀티 타겟 펌웨어 프로젝트 구축 계획
+# SoC 공용플랫폼 멀티 타겟 펌웨어 구축 계획
 
-`/home/yang/work/agy/rpi` 경로에 **Buildroot**와 **Yocto** 두 가지 타겟을 먼저 구축하여 Raspberry Pi 3 실기에서 검증하고, 이후 **Ubuntu**와 **Android** 타겟으로 자연스럽게 확장할 수 있는 펌웨어 프로젝트 설계 및 실행 계획입니다.
+현재 저장소(`/home/yang/work/agy/rpi`, 추후 `soc-platform`으로 이름 변경 예정)에서 **Raspberry Pi 3** 기준선(Buildroot / Yocto 실기 검증 완료)을 바탕으로 **ODROID(`C2`, `XU4`, `C1`)** 및 향후 **RPi 4/5, i.MX, Rockchip, Qualcomm**과 **Ubuntu / Android**까지 확장하는 공용플랫폼 설계 및 실행 계획입니다.
 
 ---
 
@@ -19,72 +19,66 @@
 
 ---
 
-## 2. 디렉토리 아키텍처 설계
+## 2. 디렉토리 아키텍처 설계 (현행 → 확장 목표)
 
-핵심 원칙은 **공통 자산(`common/`)과 OS별 빌드 시스템(`targets/`)의 완전한 분리**, 그리고 **단일 진입점(`Makefile` / `scripts/`)과 통일된 산출물(`out/`)**입니다.
+핵심 원칙은 **공통 자산(`common/`)과 보드/SoC BSP(`soc/`, `boards/`), OS별 빌드 시스템(`targets/` 또는 `os/`)의 완전한 분리**, 그리고 **단일 진입점(`Makefile`)과 `out/<board>/<os>/` 산출물 통일**입니다.
 
 ```text
-/home/yang/work/agy/rpi/
-├── Makefile                    # 통합 빌드/플래싱 진입점 (make buildroot, make yocto 등)
+<repo-root>/                    # 현행: /home/yang/work/agy/rpi (추후 soc-platform)
+├── Makefile                    # 통합 빌드/플래싱 진입점 (BOARD?=rpi3 지원, make buildroot / make yocto)
 ├── README.md                   # 프로젝트 가이드 및 보드 연결 방법
-├── common/                     # OS 독립적 공통 펌웨어 자산
-│   ├── apps/                   # 커스텀 앱/데몬 소스 (CMake/Meson 기반 → 모든 타겟에서 재사용)
-│   │   └── fw-hello/           # 파이프라인 검증용 샘플 C/C++ 데몬
-│   ├── dts/                    # 커스텀 Device Tree Overlay (.dts)
-│   ├── configs/                # 공통 부트/네트워크/시리얼 설정 템플릿
+├── common/                     # OS·SoC 독립적 공통 펌웨어 자산
+│   ├── apps/                   # 커스텀 앱/데몬 소스 (CMake/Meson → 모든 타겟 재사용)
+│   │   └── fw-hello/           # 파이프라인 검증용 샘플 C/C++ 데몬 ("RPi 3" 하드코딩 제거 예정)
+│   ├── platform-api/           # (확장) libplatinfo, plat-bootctl 공통 계약 인터페이스
 │   └── rootfs-common/          # 공통 스크립트, systemd/init 설정 등
 ├── targets/                    # OS별 빌드 시스템 (서로 독립적)
-│   ├── buildroot/              # [Phase 1] BR2_EXTERNAL 구조
+│   ├── buildroot/              # [Phase 1] BR2_EXTERNAL 구조 (C2/XU4/C1 우선 확장)
 │   │   ├── external/           # external.desc, Config.in, external.mk
-│   │   │   ├── board/rpi3/     # genimage.cfg, post-build.sh, post-image.sh, config.txt
-│   │   │   ├── configs/        # rpi3_fw_defconfig
+│   │   │   ├── board/<board>/  # rpi3, odroid-c2, odroid-xu4, odroid-c1 (genimage, post-build, boot)
+│   │   │   ├── configs/        # <board>_fw_defconfig (추후 fragment 조합으로 전환)
 │   │   │   └── package/        # common/apps 연동 Buildroot 패키지
 │   │   └── build.sh
 │   ├── yocto/                  # [Phase 2] kas + 커스텀 메타 레이어 구조
-│   │   ├── kas/                # rpi3-64.yml (레이어 버전·설정 선언적 관리)
-│   │   └── meta-rpi-fw/        # 커스텀 레이어 (distro, image, common/apps 레시피)
-│   ├── ubuntu/                 # [Phase 3 확장] mmdebstrap/debootstrap + RPi 커널 + genimage
-│   └── android/                # [Phase 4 확장] AOSP/raspberry-vanilla local_manifests + device overlay
+│   │   ├── kas/                # base/scarthgap.yml + board/<board>.yml
+│   │   └── meta-rpi-fw/        # (Phase A에서 meta-plat-common + meta-plat-bsp-* 로 분리 예정)
+│   ├── ubuntu/                 # [Phase 3 확장] mmdebstrap/debootstrap + 보드 커널 + genimage
+│   └── android/                # [Phase 4 확장] AOSP / 벤더 매니페스트 (storage_profile 별도 분리)
 ├── docker/                     # 타겟별 재현 가능한 빌드 환경 Dockerfile
-│   ├── buildroot.Dockerfile    # Ubuntu 24.04 기반 Buildroot 빌드 이미지
-│   └── yocto.Dockerfile        # Ubuntu 22.04/24.04 + kas 기반 Yocto 빌드 이미지
-├── scripts/                    # 공통 유틸리티
-│   ├── flash.sh                # SD 카드 안전 플래싱 (디바이스 확인 + bmaptool/dd + sync)
-│   ├── qemu.sh                 # QEMU (raspi3b) 사전 부팅 테스트 실행 스크립트
-│   ├── serial.sh               # UART 시리얼 콘솔 접속 도우미 (115200 8N1)
-│   └── check-host.sh           # 호스트 환경/권한/디스크 점검
-├── upstream/                   # (git submodule 또는 스크립트 관리) buildroot 등 업스트림 소스
-├── cache/                      # (.gitignore) 공유 다운로드/빌드 캐시
-│   ├── dl/                     # Buildroot/Yocto 다운로드 소스 캐시
-│   ├── sstate/                 # Yocto sstate-cache
-│   └── ccache/                 # 컴파일러 캐시
-└── out/                        # (.gitignore) 통일된 최종 부팅 이미지 출력 경로
-    ├── buildroot/sdcard.img
-    └── yocto/sdcard.img
+├── scripts/                    # check-host.sh, flash.sh, qemu.sh, serial.sh, log-build.sh
+├── upstream/                   # (.gitignore/외부 관리) buildroot 등 업스트림 소스
+├── cache/                      # (.gitignore) 공유 다운로드/빌드 캐시 (dl/, sstate/, ccache/)
+└── out/                        # (.gitignore) 최종 산출물 (목표: out/<board>/<os>/<profile>/)
+    ├── rpi3/buildroot/sdcard.img
+    └── rpi3/yocto/sdcard.img
 ```
+
+> [!NOTE]
+> **점진적 전환 원칙 (Strangler Pattern)**: 기존 `make buildroot` / `make yocto` 호환(`BOARD ?= rpi3`)을 유지한 채 `BOARD` 축 분리 → `out/<board>/<os>/` 전환 → `common/`의 RPi 전용 설정(`config.txt`, `cmdline.txt`) 보드 경로 이동 → `meta-plat-common` 분리 순서로 진행합니다.
 
 ```mermaid
 flowchart LR
-    Common["common/ (앱, DTS, 설정)"]
+    Common["common/ (앱, platform-api)"]
+    Board["보드 BSP (rpi3 / odroid-c2 / xu4 / c1)"]
     BR["targets/buildroot (BR2_EXTERNAL)"]
-    Yocto["targets/yocto (kas + meta-rpi-fw)"]
+    Yocto["targets/yocto (kas + meta-plat-*)"]
     Ubuntu["targets/ubuntu (확장 예정)"]
     Android["targets/android (확장 예정)"]
-    Out["out/<target>/sdcard.img"]
-    RPi3["Raspberry Pi 3 실기 검증 (UART / SSH)"]
+    Out["out/<board>/<os>/sdcard.img"]
+    Target["실기 검증 (UART / SSH / HIL)"]
 
-    Common --> BR & Yocto & Ubuntu & Android
+    Common & Board --> BR & Yocto & Ubuntu & Android
     BR & Yocto --> Out
     Ubuntu -.-> Out
     Android -.-> Out
-    Out -->|"scripts/flash.sh"| RPi3
+    Out -->|"scripts/flash.sh"| Target
 ```
 
 ---
 
-### 2-1. 기본 SD카드 파티션 및 업데이트 구조 (`U-Boot + A/B + Recovery`)
+### 2-1. 기본 SD/eMMC 파티션 및 업데이트 구조 (`U-Boot + A/B + Recovery`)
 
-원격 운영 및 멀티 타겟(`Buildroot` / `Yocto`) 전환·복구를 위해 아래 5파티션 구조를 기본으로 채택합니다. (`p1` boot 파티션은 업데이트 시 건드리지 않고 고정 유지합니다.)
+원격 운영 및 멀티 보드·멀티 타겟(`Buildroot` / `Yocto`) 전환·복구를 위해 아래 5파티션 구조를 기본으로 채택합니다. (`p1` boot 파티션은 업데이트 시 건드리지 않고 고정 유지하며, **향후 ODROID 등 raw 부트로더 영역 확보를 위해 `p1`은 `16 MiB` 이상 오프셋에 정렬**합니다.)
 
 ```text
 ┌──────────────┬──────────────┬──────────────┬───────────────────┬──────────────┐
@@ -109,8 +103,8 @@ flowchart LR
 
 ## 3. 단계별 실행 로드맵
 
-### Phase 0: 프로젝트 스캐폴딩 및 공통 인프라 구축
-- `/home/yang/work/agy/rpi` Git 저장소 초기화 및 위 디렉토리 구조 생성
+### Phase 0: 프로젝트 스캐폴딩 및 공통 인프라 구축 (✅ RPi 3 기준선 완료)
+- Git 저장소 초기화 및 기본 디렉토리 구조 생성 (추후 `soc-platform` 이름 변경 검토)
 - `.gitignore` 구성 (`cache/`, `out/`, 빌드 임시 디렉토리 제외)
 - 공통 샘플 앱 `common/apps/fw-hello` 작성 (CMake 기반, 부팅 시 시스템 정보 및 버전 출력 → Buildroot/Yocto 양쪽에서 동일 소스를 빌드·실행하는 E2E 검증용)
 - 타겟별 Docker 빌드 환경(`docker/buildroot.Dockerfile`, `docker/yocto.Dockerfile`) 및 통합 `Makefile` 구성
@@ -177,11 +171,21 @@ Yocto보다 빌드 시간이 훨씬 짧아(최초 15~30분) 하드웨어 Bring-u
 
 ### Phase 3 (향후 확장): Ubuntu 타겟
 - `mmdebstrap` 또는 Ubuntu Base(24.04 LTS arm64) + RPi 공식 커널/부트로더 조합으로 최소 Ubuntu 루트파일시스템 자동 생성
-- `common/apps`를 `.deb` 패키지로 패키징하여 설치, `genimage`로 동일한 `out/ubuntu/sdcard.img` 포맷 출력
+- `common/apps`를 `.deb` 패키지로 패키징하여 설치, `genimage`로 동일한 `out/<board>/ubuntu/sdcard.img` 포맷 출력
 
 ### Phase 4 (향후 확장): Android 타겟
-- `raspberry-vanilla` / LineageOS 기반 AOSP 매니페스트 연동 (`targets/android/local_manifests/`)
+- `raspberry-vanilla` / LineageOS / 벤더 AOSP 매니페스트 연동 (`targets/android/local_manifests/`)
 - `common/apps`는 Android NDK 또는 Soong(`Android.bp`)으로 네이티브 서비스 통합
+- Android는 Linux `p1~p5` ext4 레이아웃과 분리된 **`android-ab-dynamic-v1`** 저장소 프로파일(`super`, `vbmeta`, `misc`/BCB, AVB 2.0) 사용
+
+### Phase A (공용플랫폼 전환 & ODROID `C2 / XU4 / C1` 마이그레이션)
+- **기반 정리**: `Makefile`에 `BOARD ?= rpi3` 축 도입, `out/<board>/<os>/` 분리, `common/configs/{config.txt,cmdline.txt}` 보드 경로 이동, `meta-rpi-fw` → `meta-plat-common` + `meta-plat-bsp-rpi` 분리, `fw-hello`의 `"RPi 3"` 하드코딩 제거
+- **ODROID Buildroot 우선 확장 순서**:
+  1. **ODROID-C2** (`Amlogic S905`, `aarch64`, 2 GB) — RPi 3와 동일 아키텍처, raw offset `BL1/BL2/FIP` + `U-Boot` (`ttyAML0`) 검증
+  2. **ODROID-XU4** (`Samsung Exynos5422`, **`armv7l/armhf`**, 2 GB) — 32-bit 멀티 아키텍처 + Exynos `BL1/BL2/TZSW` (`ttySAC2`) 검증
+  3. **ODROID-C1** (`Amlogic S805`, **`armv7l/armhf`**, 1 GB) — mainline `meson8b` 헤드리스 검증 우선 (**Yocto `scarthgap`는 제외 권장**, Buildroot 중심)
+- **공용 `U-Boot + A/B + Recovery` 연동**: 4보드 모두 `U-Boot` 기반이므로 `boot.scr` / `boot_left` / `p4 recovery` / `RAUC` 구조를 공유하고, `p1` 시작 오프셋은 `16 MiB` 이상으로 통일
+- **이후 다중 SoC 확장**: RPi 4/5(`U-Boot` vs `tryboot` 백엔드 검증) → NXP i.MX / Rockchip → Qualcomm(`UEFI/ABL`, `qdl`) 순으로 확장하며, 사용자 공간은 **`plat-bootctl` 공통 계약**만 참조
 
 > [!WARNING]
 > **RPi 3 하드웨어 메모리 제약 (1 GB RAM) 참고**

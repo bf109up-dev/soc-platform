@@ -1,6 +1,6 @@
 # 원격 개발·디버깅 및 Edge AI 환경 구성도
 
-기준 저장소: [`bf109up-dev/rpi`](https://github.com/bf109up-dev/rpi) (로컬 경로: `/home/yang/work/agy/rpi`)
+기준 저장소: [`bf109up-dev/rpi`](https://github.com/bf109up-dev/rpi) (로컬 경로: `/home/yang/work/agy/rpi`, 추후 `soc-platform`으로 이름 변경 예정)
 
 ---
 
@@ -16,7 +16,7 @@
 | :--- | :--- | :--- |
 | **T14** | 공유기 (`Wi-Fi / Ethernet`), 스마트 플러그 (`API / HTTP`) | Active Project, 코드 수정, Docker 빌드, Antigravity 실행 (`~/.ssh/config`에 `Host t440s` 키 인증) |
 | **T440s** | 공유기 (`LAN`), **RPi 3 / RPi 4 / Other Target** (`UART 연결선`, `115200bps`) | **`Debug Gateway / Test Bench`** 중심 허브 (`sshd`, UART 로거, 배포/리셋 스크립트, 절전 해제 필수) |
-| **RPi 3 / RPi 4 / Other** | 공유기 (`eth0`), **Coral USB**·**USB Cam** (USB 직결), **5V 어댑터** | 멀티 타겟 보드 (`RPi 3`: `19a33e3` 실기 UART 검증 완료 / `RPi 4`·기타 보드 확장 가능) |
+| **RPi 3 / RPi 4 / ODROID (`C2`/`XU4`/`C1`) / Other** | 공유기 (`eth0`), **Coral USB**·**USB Cam** (USB 직결), **5V 어댑터** | 멀티 보드 테스트 대상 (`RPi 3`: `19a33e3` 실기 UART 검증 완료 / `ODROID C2·XU4·C1` 및 RPi 4·기타 SoC 확장 예정) |
 | **Google Coral USB** | RPi 3 / 4 USB 포트 직결 *(RPi 4는 USB 3.0 권장)* | 실시간 INT8 비전 추론 가속 (`SSD MobileNet v2`, `YOLOv5n 320x320` 등 / VLM 불가) |
 | **USB Cam** | RPi 3 / 4 USB 포트 직결 | UVC(`/dev/video0`) 영상 입력 (MJPEG 포맷 권장) |
 | **스마트 플러그** | 공유기 (`API / HTTP`) → RPi 5V 어댑터 | 먹통 시 강제 전원 리셋 (`reboot` 실패 시에만 사용 / AIPM 또는 `Shelly Plug S Gen3`) |
@@ -30,7 +30,15 @@
 
 ## 3. 기본 파티션 및 업데이트 구조 (`U-Boot + A/B + Recovery`)
 
-개발·원격 운영의 기본 SD카드 구조로 **A/B 슬롯 + 읽기 전용 Recovery + 공유 Data**를 사용합니다. (`p1` boot 파티션은 업데이트 시 건드리지 않고 고정 유지합니다.)
+개발·원격 운영의 기본 SD/eMMC 구조로 **A/B 슬롯 + 읽기 전용 Recovery + 공유 Data**를 사용합니다. (`p1` boot 파티션은 업데이트 시 건드리지 않고 고정 유지하며, **ODROID 등 raw `BL1/BL2/FIP` 영역과 충돌하지 않도록 `p1` 시작 오프셋은 `16 MiB` 이상으로 정렬**합니다.)
+
+| 보드 / 계열 | 부트로더 / 비고 | UART 콘솔 |
+| :--- | :--- | :--- |
+| **RPi 3** (`BCM2710`) | `bootcode.bin` → `start.elf` → `U-Boot` (`p1` FAT32 고정) | `serial0` / `ttyAMA0` (115200) |
+| **ODROID-C2** (`S905`) | Amlogic `BL1/BL2/FIP` (raw offset) → `U-Boot` | `ttyAML0` (115200) |
+| **ODROID-XU4** (`Exynos5422`) | Samsung `BL1/BL2/TZSW` (raw offset) → `U-Boot` (`armv7l`) | `ttySAC2` (115200) |
+| **ODROID-C1** (`S805`) | Amlogic `BL1` + `U-Boot` (raw offset, `armv7l`) | `ttyAML0` (115200) |
+| **향후 i.MX / Rockchip / Qualcomm** | `uuu` / `rkdeveloptool` / `UEFI(ABL)+qdl` (사용자 공간은 `plat-bootctl` 공통 계약 사용) | 보드별 `board.yaml` 분리 |
 
 ```text
 ┌──────────────┬──────────────┬──────────────┬───────────────────┬──────────────┐
@@ -88,10 +96,10 @@ sequenceDiagram
 
 ## 6. 초기 세팅 체크리스트
 
-- [ ] Antigravity **Projects**에 `/home/yang/work/agy/rpi` 등록
+- [ ] Antigravity **Projects**에 프로젝트 경로 등록 (이름 변경 시 `soc-platform` 경로로 갱신)
 - [ ] T440s에 Linux / `sshd` / 절전 해제 및 T14 → T440s SSH 키 인증 설정
-- [ ] T440s USB-to-TTL 연결 및 `rpi3-uart.log` 상시 로깅 `systemd` 서비스 등록
-- [ ] **`U-Boot + A/B + Recovery` (`p1`~`p5`)** 파티션 레이아웃 및 `p4 (recovery)` Read-Only Buildroot 이미지 구성
+- [ ] T440s USB-to-TTL 연결 및 보드별 UART 상시 로깅 `systemd` 서비스 등록 (`rpi3`, `odroid-c2`, `odroid-xu4`, `odroid-c1`)
+- [ ] **`U-Boot + A/B + Recovery` (`p1`~`p5`, `p1` `16 MiB+` 정렬)** 파티션 레이아웃 및 `p4 (recovery)` Read-Only Buildroot 이미지 구성
 - [ ] RPi 3 `eth0` 유선 LAN 연결 및 DHCP IP / SSH 접속 확인
 - [ ] (선택) SmartThings 앱에 AIPM(`서버 기타`) 연동 후 T14 `~/.config/smartthings/env` 토큰 저장 (`chmod 600`)
 - [ ] `common/apps/coral-cam/` (V4L2 + `libedgetpu`) 및 Buildroot/Yocto 패키지 추가

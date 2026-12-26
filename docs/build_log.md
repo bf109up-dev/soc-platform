@@ -1,13 +1,13 @@
-# Raspberry Pi 3 펌웨어 빌드 로그 및 이슈 기록
+# SoC 공용플랫폼 빌드 로그 및 이슈 기록
 
-프로젝트의 타겟별 빌드 이력, 단계별 소요 시간, 발생한 문제와 해결 방법을 기록하는 문서입니다.
+프로젝트의 보드/타겟별 빌드 이력, 단계별 소요 시간, 발생한 문제와 해결 방법을 기록하는 문서입니다.
 
-- 원본 상세 로그: [out/buildroot.log](../out/buildroot.log), `out/yocto.log`
-- 자동 누적 타임스탬프 기록(향후 빌드): `out/build-history.tsv`
+- 원본 상세 로그: `out/logs/<target>-<YYYYMMDD-HHMMSS>.log` (향후 `out/logs/<board>-<os>-<YYYYMMDD-HHMMSS>.log`로 통일 예정), 기존 `out/buildroot.log`, `out/yocto.log`
+- 자동 누적 타임스탬프 기록: `out/build-history.tsv`
 
 ---
 
-## 1. Buildroot (`rpi3_fw_defconfig`, `aarch64`)
+## 1. [RPi 3] Buildroot (`rpi3_fw_defconfig`, `aarch64`)
 
 ### 빌드 이력 및 소요 시간
 
@@ -15,7 +15,7 @@
 | --- | --- | --- | --- | --- | --- |
 | **1차** | 2026-12-25 20:13:58 | 2026-12-25 20:24:25 | **10m 27s** | ❌ 실패 (`exit 2`) | Docker 이미지 생성 + Buildroot `2025.02.x` 클론 + 호스트 패키지 빌드 완료 후, `linux-headers-custom` 다운로드 404 |
 | **2차** | 2026-12-25 20:24:51 | 2026-12-25 20:27:43 | **2m 52s** | ❌ 실패 (`exit 2`) | 커널 커밋 수정 후 증분 재빌드 시도 → `glibc` configure 실패 (기존 uClibc `output/` 혼재) |
-| **3차** | 2026-12-25 ~20:28 | *(진행 중)* | *(측정 중)* | 🔄 진행 중 | `cache/dl/` 유지 + `targets/buildroot/output/` 초기화 후 클린 재빌드 (컨테이너 `35a4f6ba2a2b`) |
+| **3차** | 2026-12-25 ~20:28 | *(로그 미기록)* | - | ✅ 완료 | `cache/dl/` 유지 + 클린 재빌드, `dropbear 2026.95` 임시 패치, `genimage` 64 MiB `boot.vfat` 및 4M 정렬 MBR 적용 → QEMU 및 **RPi 3 실기 검증 완료** (`Linux 6.6.28-v8`, `fw-hello` 확인) |
 
 > **참고**: 1차 시도의 Docker 이미지 빌드 및 Buildroot 클론 시간은 이후 회차에서 캐시 재사용됩니다.
 
@@ -48,18 +48,26 @@
 
 ---
 
-## 2. Yocto (`scarthgap`, `raspberrypi3-64`)
-
-*(Buildroot 완료 후 빌드 예정)*
+## 2. [RPi 3] Yocto (`scarthgap`, `raspberrypi3-64`)
 
 | 회차 | 시작 (KST) | 종료 (KST) | 소요 시간 | 결과 | 비고 |
 | --- | --- | --- | --- | --- | --- |
-| - | - | - | - | ⏳ 대기 | - |
+| **1차** | *(로그 참조: `out/logs/yocto-*.log`)* | - | **약 1시간 14분** | ✅ 완료 (`exit 0`, 4,075 태스크) | `kas` 상대경로 수정(`b3807a7`) 후 전체 빌드 성공, QEMU(`Multi-User System`, ~11초) 및 **RPi 3 실기 검증 완료** (`Linux 6.6.63-v8`, `fw-hello` 확인) |
 
 ---
 
-## 3. 자동 로그 및 시간 측정 방법
+## 3. 향후 보드 확장 빌드 이력 (`ODROID-C2 / XU4 / C1`)
 
-앞으로 `make buildroot` / `make yocto` 실행 시 `targets/*/build.sh`가 아래 파일을 자동으로 기록합니다:
-- `out/logs/<target>-<YYYYMMDD-HHMMSS>.log`: 회차별 전체 타임스탬프 로그
+| 보드 | 타겟 OS | 회차 | 소요 시간 | 결과 | 비고 |
+| --- | --- | --- | --- | --- | --- |
+| **ODROID-C2** (`aarch64`) | Buildroot | - | - | ⏳ 대기 | 1순위 마이그레이션 |
+| **ODROID-XU4** (`armv7l`) | Buildroot | - | - | ⏳ 대기 | 2순위 마이그레이션 |
+| **ODROID-C1** (`armv7l`) | Buildroot | - | - | ⏳ 대기 | 3순위 마이그레이션 (Yocto 제외 권장) |
+
+---
+
+## 4. 자동 로그 및 시간 측정 방법
+
+앞으로 빌드 실행 시 `scripts/log-build.sh`가 아래 파일을 자동으로 기록합니다:
+- `out/logs/<target>-<YYYYMMDD-HHMMSS>.log`: 회차별 전체 타임스탬프 로그 (`BOARD` 축 도입 후 `<board>-<os>-` 형식으로 확장 예정)
 - `out/build-history.tsv`: 타겟, 시작/종료 시각, 소요 시간(초/분:초), 종료 코드 누적 표

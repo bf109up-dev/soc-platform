@@ -1,7 +1,17 @@
-# Raspberry Pi 3 멀티 타겟 펌웨어 프로젝트 진행 현황
+# SoC 공용플랫폼 프로젝트 진행 현황 (RPi 3 기준선 → ODROID 확장)
 
-> 최종 업데이트: 2026-12-26 09:44 KST  
-> 관련 계획서: [implementation_plan.md](implementation_plan.md)
+> 최종 업데이트: 2026-12-26 16:50 KST  
+> 관련 계획서: [implementation_plan.md](implementation_plan.md)  
+> 이전 작업 승계: `RPI 개발` 채팅(보관/Archived)의 Phase 0~2 완료 상태를 **RPi 3 기준선(Baseline)**으로 승계
+
+## 0. 보드 × OS × 기능 매트릭스
+
+| 보드 (SoC / 아키텍처) | RAM | Buildroot | Yocto (`scarthgap`) | `U-Boot + A/B + Recovery` | 비고 |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **RPi 3B/3B+** (`BCM2710` / `aarch64`) | 1 GB | ✅ 실기 완료 | ✅ 실기 완료 | ⏳ 예정 (기준선) | Phase 0~2 완료 기준선 |
+| **ODROID-C2** (`S905` / `aarch64`) | 2 GB | ⏳ 1순위 | ⏳ 예정 | ⏳ 예정 | Amlogic `BL1/BL2/FIP` + raw offset |
+| **ODROID-XU4** (`Exynos5422` / `armv7l`) | 2 GB | ⏳ 2순위 | ⏳ 예정 | ⏳ 예정 | 32-bit 멀티 아키텍처 + Exynos `BL1/BL2/TZSW` |
+| **ODROID-C1** (`S805` / `armv7l`) | 1 GB | ⏳ 3순위 | ➖ 제외 권장 | ⏳ 예정 | mainline `meson8b` 헤드리스 검증 우선 |
 
 ---
 
@@ -77,12 +87,21 @@
 - [ ] 빌드 로그 경로 통일 (`out/buildroot.log`, `out/yocto.log` → `out/logs/`)
 - [ ] (선택) Wi-Fi 설정 추가 (현재 유선 Ethernet 우선)
 
-### B-1. A/B + Recovery 업데이터 (Phase 2.5)
+### B-1. A/B + Recovery 업데이터 (공용 OTA 기준선, 기존 Phase 2.5)
+- [ ] `p1` 시작 오프셋 `16 MiB` 이상 정렬 (RPi 3 및 ODROID raw `BL1/BL2/FIP` 영역과 충돌 방지)
 - [ ] `U-Boot` + `boot.scr` 기반 5파티션(`p1` boot / `p2` rootfs_A / `p3` rootfs_B / `p4` recovery / `p5` data) 통합 이미지(`genimage` / `wic`) 구성
 - [ ] `boot_a_left` / `boot_b_left` 카운터 기반 자동 롤백 및 `recovery` 자동 폴백 스크립트 구현
 - [ ] Buildroot / Yocto 양쪽에 `RAUC` (서명 검증 + `.raucb` 번들) 및 부팅 성공 마킹 서비스 통합
 - [ ] `p4 (recovery)` 최소 Buildroot RO OS (`dropbear` + `dhcpcd` + `dd` + `rauc` + `u-boot-tools`) 구성
 - [ ] `A→B` 업데이트, 자동 롤백, `Buildroot ↔ Yocto` 전환, `p5 (/data)` 보존 실기 검증
+
+### B-2. 공용플랫폼 확장 준비 (Phase A & ODROID 마이그레이션)
+- [ ] `Makefile`에 `BOARD ?= rpi3` 축 도입 및 출력 경로 `out/<board>/<os>/` 전환
+- [ ] `common/configs/{config.txt,cmdline.txt}`를 RPi 전용 보드 경로로 이동 (순수 공통 자산만 `common/` 유지)
+- [ ] Yocto `meta-rpi-fw`를 `meta-plat-common`(벤더 의존성 제거) + `meta-plat-bsp-rpi`로 분리
+- [ ] `common/apps/fw-hello`의 `"RPi 3"` 하드코딩 제거
+- [ ] Buildroot 기준 ODROID 확장: `odroid-c2` → `odroid-xu4` → `odroid-c1`
+- [ ] (선택) 로컬 폴더명(`/home/yang/work/agy/rpi` → `soc-platform`) 및 GitHub 저장소명 변경
 
 ### C. 향후 확장 타겟 (Phase 3~4)
 - [ ] **Ubuntu**: `mmdebstrap` / Ubuntu Base 24.04 LTS arm64 + RPi 커널 + `fw-hello` `.deb` 패키징
