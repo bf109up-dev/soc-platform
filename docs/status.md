@@ -1,8 +1,8 @@
 # SoC 공용플랫폼 프로젝트 진행 현황 (RPi 3 기준선 → ODROID 확장)
 
-> 최종 업데이트: 2026-12-26 16:50 KST  
-> 관련 계획서: [implementation_plan.md](implementation_plan.md)  
-> 이전 작업 승계: `RPI 개발` 채팅(보관/Archived)의 Phase 0~2 완료 상태를 **RPi 3 기준선(Baseline)**으로 승계
+> 최종 업데이트: 2026-12-26 17:07 KST  
+> 관련 계획서: [implementation_plan.md](implementation_plan.md), [soc_platform_review.md](soc_platform_review.md)  
+> 이전 작업 승계: `RPI 개발` 채팅(보관/Archived) Phase 0~2 완료 상태 및 `SoC 공용플랫폼 개발 검토` 채팅(이전 후 삭제) 결정 사항 반영
 
 ## 0. 보드 × OS × 기능 매트릭스
 
@@ -81,10 +81,10 @@
 - [ ] (선택) Ethernet 연결 후 SSH 접속 및 DHCP IP 획득 확인
 
 ### B. 현재 타겟(Buildroot / Yocto) 마무리 정리
-- [ ] Buildroot `dropbear 2026.95` 패치(`src/scp.c`)를 `targets/buildroot/external/board/rpi3/patches/dropbear/`에 영구화 (클린 빌드 재현성 확보)
-- [ ] Yocto `kas/rpi3-64.yml`의 `branch: scarthgap`을 커밋 SHA 또는 lockfile로 고정 (`kas` 경고 제거)
-- [ ] Yocto QEMU용 `serial-getty@ttyAMA1` 활성화 (QEMU 시리얼 로그인 프롬프트 확인)
-- [ ] 빌드 로그 경로 통일 (`out/buildroot.log`, `out/yocto.log` → `out/logs/`)
+- [x] Buildroot `dropbear 2026.95` 패치(`src/scp.c`)를 `targets/buildroot/external/patches/dropbear/0001-scp-rename-cleantext.patch`에 영구화 (전 보드 defconfig `BR2_GLOBAL_PATCH_DIR` 반영)
+- [x] Yocto `kas/base/scarthgap.yml`, `kas/board/rpi3-64.yml`에 검증된 커밋 SHA 고정 (`poky`, `meta-openembedded`, `meta-raspberrypi`)
+- [x] Yocto QEMU용 `SERIAL_CONSOLES:append = " 115200;ttyAMA1"` 활성화 (`kas/board/rpi3-64.yml`, 다음 빌드 반영 예정)
+- [x] 빌드 로그 경로 통일 (`out/buildroot.log`, `out/yocto.log` → `out/logs/`)
 - [ ] (선택) Wi-Fi 설정 추가 (현재 유선 Ethernet 우선)
 
 ### B-1. A/B + Recovery 업데이터 (공용 OTA 기준선, 기존 Phase 2.5)
@@ -101,7 +101,7 @@
 - [x] Yocto `meta-rpi-fw`를 `meta-plat-common`(벤더 의존성 제거) + `meta-plat-bsp-rpi`로 분리
 - [x] `common/apps/fw-hello`의 `"RPi 3"` 하드코딩 제거
 - [x] Buildroot 기준 ODROID 스캐폴드 추가: `odroid-c2` → `odroid-xu4` → `odroid-c1` (빌드 직전 단계)
-- [ ] 로컬 폴더명(`/home/yang/work/agy/rpi` → `/home/yang/work/agy/soc-platform`) 및 GitHub 저장소명 변경 (사용자 터미널에서 `mv` 실행)
+- [x] 로컬 폴더명(`/home/yang/work/agy/rpi` → `/home/yang/work/agy/soc-platform`) 및 GitHub 저장소명 변경
 
 ### C. 향후 확장 타겟 (Phase 3~4)
 - [ ] **Ubuntu**: `mmdebstrap` / Ubuntu Base 24.04 LTS arm64 + RPi 커널 + `fw-hello` `.deb` 패키징
@@ -111,8 +111,9 @@
 
 ## 4. 최근 Git 커밋 이력
 
+- `49435f1` `feat(platform): add BOARD axis, split Yocto layers, scaffold ODROID C2/XU4/C1, and prep soc-platform rename`
+- `b797bd1` `docs: add SoC platform review and update docs for ODROID C2/XU4/C1 migration`
+- `4fa6f98` `docs: set U-Boot + A/B + Recovery as default partition and OTA layout`
+- `99520c5` `docs: add Phase 2.5 A/B + recovery updater plan and checklist`
+- `890b500` `docs: add remote debug environment architecture and schematic`
 - `1f7a69a` `fix(buildroot): align MBR partitions to 4M offset, add disk signature, stabilize UART & gpu_mem=64`
-- `b3807a7` `fix(yocto): make kas repo paths relative to KAS_WORK_DIR`
-- `275bebe` `fix(buildroot): pin verified kernel 6.6 commit, add genimage.cfg, fix qemu raspi3b image & ttyAMA1 console`
-- `d87c2d9` `docs: add build log with timestamps/issues and automatic build logger`
-- `b17d1ea` `feat: initialize multi-target RPi 3 firmware project (Buildroot, Yocto, QEMU)`

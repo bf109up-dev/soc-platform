@@ -1,0 +1,64 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: soc-platform <dev@local>
+Date: Sat, 26 Dec 2026 17:00:00 +0900
+Subject: [PATCH] scp: rename static cleantext() to scp_cleantext()
+
+Avoid symbol collision with cleantext() declared in dbutil.h on
+dropbear 2026.95 when building with Buildroot 2025.02.x.
+
+Signed-off-by: soc-platform <dev@local>
+---
+ src/scp.c | 9 +++++----
+ 1 file changed, 5 insertions(+), 4 deletions(-)
+
+diff --git a/src/scp.c b/src/scp.c
+--- a/src/scp.c
++++ b/src/scp.c
+@@ -81,6 +81,7 @@
+ #include "compat.h"
+ #include "scpmisc.h"
+ #include "progressmeter.h"
++#include "dbutil.h"
+ 
+ void bwlimit(int);
+ 
+@@ -109,7 +110,7 @@
+  * characters) into clean text.
+  * Only ascii (7 bit) characters are allowed.
+  * Set allow_whitespace to allow \n and \t. */
+-static void cleantext(char* dirtytext, int allow_whitespace) {
++static void scp_cleantext(char* dirtytext, int allow_whitespace) {
+ 
+ 	unsigned int i, j;
+ 	unsigned char c;
+@@ -1166,7 +1167,7 @@
+ 
+ 		if (buf[0] == '\01' || buf[0] == '\02') {
+ 			if (iamremote == 0) {
+-				cleantext(buf + 1, 1);
++				scp_cleantext(buf + 1, 1);
+ 				(void) atomicio(vwrite, STDERR_FILENO,
+ 				    buf + 1, strlen(buf + 1));
+ 			}
+@@ -1447,7 +1448,7 @@
+ 		*cp = '\0';
+ 
+ 		if (!iamremote) {
+-			cleantext(rbuf, 1);
++			scp_cleantext(rbuf, 1);
+ 			(void) atomicio(vwrite, STDERR_FILENO, rbuf, strlen(rbuf));
+ 		}
+ 		++errs;
+@@ -1481,8 +1482,8 @@
+ 	va_start(ap, fmt);
+ 	vsnprintf(buf, sizeof(buf), fmt, ap);
+ 	va_end(ap);
+-	cleantext(buf, 1);
+-	/* 0x01 marks a non-fatal error, so must be added after cleantext() */
++	scp_cleantext(buf, 1);
++	/* 0x01 marks a non-fatal error, so must be added after scp_cleantext() */
+ 	fprintf(fp, "%cscp: %s\n", 0x01, buf);
+ 	(void) fflush(fp);
+ 
+-- 
+2.43.0
