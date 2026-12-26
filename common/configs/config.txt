@@ -2,6 +2,8 @@
 arm_64bit=1
 kernel=Image
 enable_uart=1
+dtoverlay=disable-bt
+core_freq=250
 
 # Disable splash / rainbow to speed up headless boot
 disable_splash=1
@@ -11,5 +13,5 @@ dtparam=i2c_arm=on
 dtparam=spi=on
 dtparam=audio=off
 
-# Memory split (minimum GPU memory for headless)
-gpu_mem=16
+# Memory split (use 64 MB so default start.elf/fixup.dat always boots even without start_cd.elf)
+gpu_mem=64
