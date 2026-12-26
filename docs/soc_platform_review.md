@@ -1,6 +1,6 @@
 # SoC 공용플랫폼 아키텍처 검토 보고서
 
-> 검토 기준: `/home/yang/work/agy/rpi` 현재 코드베이스 및 설계 문서 ([implementation_plan.md](implementation_plan.md), [status.md](status.md), [remote_debug_environment.md](remote_debug_environment.md))  
+> 검토 기준: `/home/yang/work/agy/soc-platform` 코드베이스 및 설계 문서 ([implementation_plan.md](implementation_plan.md), [progress.md](progress.md), [remote_debug_environment.md](remote_debug_environment.md))  
 > 확장 목표: **다중 SoC** (RPi 3/4/5, NXP i.MX, Rockchip, Qualcomm) × **다중 OS** (Buildroot, Yocto, Ubuntu, Android)
 
 ---
@@ -253,7 +253,7 @@ out/rpi3b-plus/yocto/prod/20261226-r142/
 
 ### 4-3. 계층형 테스트 및 CI 파이프라인 (Tier 0 ~ Tier 4)
 
-모든 PR마다 전체 Yocto/Android 이미지를 빌드하면 CI가 마비됩니다([status.md](status.md#L40) 기준 Yocto 전체 빌드 약 1시간 14분). **계층형 게이트**로 설계해야 합니다.
+모든 PR마다 전체 Yocto/Android 이미지를 빌드하면 CI가 마비됩니다([progress.md](progress.md) 기준 Yocto 전체 빌드 약 1시간 14분). **계층형 게이트**로 설계해야 합니다.
 
 ```mermaid
 flowchart LR

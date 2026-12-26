@@ -29,7 +29,7 @@
 ├── README.md                   # 프로젝트 가이드 및 보드 연결 방법
 ├── common/                     # OS·SoC 독립적 공통 펌웨어 자산
 │   ├── apps/                   # 커스텀 앱/데몬 소스 (CMake/Meson → 모든 타겟 재사용)
-│   │   └── fw-hello/           # 파이프라인 검증용 샘플 C/C++ 데몬 ("RPi 3" 하드코딩 제거 예정)
+│   │   └── fw-hello/           # 파이프라인 검증용 샘플 C/C++ 데몬 (SoC/OS 독립)
 │   ├── platform-api/           # (확장) libplatinfo, plat-bootctl 공통 계약 인터페이스
 │   └── rootfs-common/          # 공통 스크립트, systemd/init 설정 등
 ├── targets/                    # OS별 빌드 시스템 (서로 독립적)
@@ -41,7 +41,8 @@
 │   │   └── build.sh
 │   ├── yocto/                  # [Phase 2] kas + 커스텀 메타 레이어 구조
 │   │   ├── kas/                # base/scarthgap.yml + board/<board>.yml
-│   │   └── meta-rpi-fw/        # (Phase A에서 meta-plat-common + meta-plat-bsp-* 로 분리 예정)
+│   │   ├── meta-plat-common/   # 공통 distro, 이미지, 앱 레시피 (벤더 BSP 의존성 0)
+│   │   └── meta-plat-bsp-rpi/  # RPi 전용 얇은 BSP 글루 레이어
 │   ├── ubuntu/                 # [Phase 3 확장] mmdebstrap/debootstrap + 보드 커널 + genimage
 │   └── android/                # [Phase 4 확장] AOSP / 벤더 매니페스트 (storage_profile 별도 분리)
 ├── docker/                     # 타겟별 재현 가능한 빌드 환경 Dockerfile
@@ -119,24 +120,24 @@ Yocto보다 빌드 시간이 훨씬 짧아(최초 15~30분) 하드웨어 Bring-u
   - 유선 Ethernet + Wi-Fi 펌웨어(`rpi-wifi-firmware`) + SSH(`openssh` 또는 `dropbear`)
   - `common/apps/fw-hello` Buildroot 패키지로 통합 및 부팅 시 자동 실행/확인
 - **검증**:
-  1. `make buildroot` 실행 → `out/buildroot/sdcard.img` 생성
-  2. `scripts/flash.sh out/buildroot/sdcard.img /dev/sdX`로 SD 카드 굽기
+  1. `make buildroot` 실행 → `out/rpi3/buildroot/sdcard.img` 생성
+  2. `scripts/flash.sh out/rpi3/buildroot/sdcard.img /dev/sdX`로 SD 카드 굽기
   3. RPi 3 부팅 후 UART/SSH 접속, 네트워크 및 `fw-hello` 실행 확인
 
 ### Phase 2: Yocto 타겟 구현 및 RPi 3 실기 검증 (상용/확장형 리눅스)
 패키지 관리, 레이어 확장, OTA/보안 확장에 유리한 Yocto 환경을 구축합니다.
 - **기반**: Yocto LTS (`scarthgap` 5.0) + `meta-raspberrypi` + `meta-openembedded`
-- **관리 도구**: **`kas`** YAML(`targets/yocto/kas/rpi3-64.yml`)로 레이어 리비전과 `local.conf` 설정을 선언적으로 관리
-- **커스텀 레이어 `meta-rpi-fw`**:
+- **관리 도구**: **`kas`** YAML(`targets/yocto/kas/base/scarthgap.yml` + `targets/yocto/kas/board/rpi3-64.yml`)로 레이어 커밋 SHA와 `local.conf` 설정을 선언적으로 관리
+- **커스텀 레이어 `meta-plat-common` / `meta-plat-bsp-rpi`**:
   - `MACHINE = "raspberrypi3-64"`
   - `ENABLE_UART = "1"`, `systemd` init, SSH/네트워크/Wi-Fi 펌웨어 포함
-  - 커스텀 이미지 레시피 `rpi-fw-image.bb` 작성
+  - 커스텀 이미지 레시피 `plat-fw-image.bb` 작성
   - `common/apps/fw-hello`를 빌드하는 BitBake 레시피(`fw-hello.bb`) 추가
 - **메모리/캐시 최적화**:
   - `DL_DIR` → `cache/dl`, `SSTATE_DIR` → `cache/sstate` 연결
   - `BB_NUMBER_THREADS = "8"`, `PARALLEL_MAKE = "-j 8"` 설정
 - **검증**:
-  1. `make yocto` 실행 → `out/yocto/sdcard.img` (`.wic` 변환/링크) 생성
+  1. `make yocto` 실행 → `out/rpi3/yocto/sdcard.img` (`.wic` 변환/링크) 생성
   2. SD 카드 플래싱 후 RPi 3 실기 부팅, UART/SSH 및 `fw-hello` 동작 확인
 
 ### Phase 2.5: A/B + Recovery 업데이터 구현 및 검증
@@ -154,7 +155,7 @@ Yocto보다 빌드 시간이 훨씬 짧아(최초 15~30분) 하드웨어 Bring-u
   - 부팅 실패로 카운터가 `0`이 되면 반대 슬롯(`A ↔ B`)으로 자동 롤백, 양쪽 슬롯 모두 실패하면 `p4 (recovery)`로 자동 진입
 - **업데이터 통합 (`RAUC` 우선, 또는 `SWUpdate` 선택)**:
   - Buildroot (`BR2_EXTERNAL`): `uboot`, `uboot-tools`, `rauc`, `squashfs`/`ext4` A/B 이미지 및 복구용 `recovery.ext4` 생성 설정 추가
-  - Yocto (`meta-rpi-fw`): `meta-rauc` 레이어 추가, `u-boot` 연동, `rauc` 번들(`.raucb`) 생성 레시피 및 부트 성공 확인 `systemd` 서비스 추가
+  - Yocto (`meta-plat-common`): `meta-rauc` 레이어 추가, `u-boot` 연동, `rauc` 번들(`.raucb`) 생성 레시피 및 부트 성공 확인 `systemd` 서비스 추가
   - 서명 검증(개발용 키 → 운영용 키 분리)을 통한 손상/미검증 번들 설치 차단
   - `fw-hello` 및 공통 스크립트에서 현재 부팅 슬롯(`A`/`B`/`recovery`)과 버전 정보 출력 지원
 - **Recovery 진입 및 원격 복구 경로**:
@@ -210,13 +211,13 @@ Yocto보다 빌드 시간이 훨씬 짧아(최초 15~30분) 하드웨어 Bring-u
 | 구분 | 할 일 |
 | --- | --- |
 | **👤 사용자가 할 일** | • 6절의 초기 설정 확정 (RPi 3B/3B+ 모델, 64-bit 여부, 헤드리스/GUI, Docker 사용 여부, QEMU 포함 여부)<br>• (선택) Wi-Fi 사용 시 SSID/비밀번호 제공 또는 설정 파일에 직접 입력<br>• (선택) SSH 접속에 사용할 공개키(`~/.ssh/id_ed25519.pub`) 지정<br>• 생성된 디렉토리 구조 및 설정 검토/피드백 |
-| **🤖 Agent가 할 일** | • Git 저장소 초기화 및 디렉토리 구조, `.gitignore`, `Makefile`, `README.md` 생성<br>• 공통 샘플 앱(`common/apps/fw-hello`) 작성<br>• Docker 빌드 환경(`buildroot.Dockerfile`, `yocto.Dockerfile`) 및 유틸리티 스크립트(`flash.sh`, `serial.sh`, `check-host.sh`) 작성<br>• Buildroot(`BR2_EXTERNAL`, `rpi3_fw_defconfig`, `genimage.cfg`) 및 Yocto(`kas` YAML, `meta-rpi-fw`, 레시피) 설정 파일 작성 및 업스트림 소스 다운로드 |
+| **🤖 Agent가 할 일** | • Git 저장소 초기화 및 디렉토리 구조, `.gitignore`, `Makefile`, `README.md` 생성<br>• 공통 샘플 앱(`common/apps/fw-hello`) 작성<br>• Docker 빌드 환경(`buildroot.Dockerfile`, `yocto.Dockerfile`) 및 유틸리티 스크립트(`flash.sh`, `serial.sh`, `check-host.sh`) 작성<br>• Buildroot(`BR2_EXTERNAL`, `rpi3_fw_defconfig`, `genimage.cfg`) 및 Yocto(`kas` YAML, `meta-plat-common`, `meta-plat-bsp-rpi`, 레시피) 설정 파일 작성 및 업스트림 소스 다운로드 |
 
 ### 2) 빌드 단계
 | 구분 | 할 일 |
 | --- | --- |
 | **👤 사용자가 할 일** | • Docker 권한이 없는 경우 `docker` 그룹 추가 또는 `sudo` 인증<br>• 빌드 중 어댑터(AC) 연결 및 PC 전원 유지 *(자동 절전 모드는 이미 해제됨)*<br>• 빌드 중 추가 패키지나 커스텀 요구사항이 생기면 전달 |
-| **🤖 Agent가 할 일** | • Docker 빌드 이미지 생성<br>• 호스트 메모리(13 GiB)에 맞춘 병렬도(`BB_NUMBER_THREADS = "8"`, `PARALLEL_MAKE = "-j 8"`) 및 공유 캐시(`cache/dl`, `cache/sstate`) 적용<br>• `make buildroot` / `make yocto` 빌드 실행 및 발생 에러 자동 분석·수정<br>• 최종 이미지(`out/buildroot/sdcard.img`, `out/yocto/sdcard.img`) 생성 및 파티션/무결성 확인 |
+| **🤖 Agent가 할 일** | • Docker 빌드 이미지 생성<br>• 호스트 메모리(13 GiB)에 맞춘 병렬도(`BB_NUMBER_THREADS = "8"`, `PARALLEL_MAKE = "-j 8"`) 및 공유 캐시(`cache/dl`, `cache/sstate`) 적용<br>• `make buildroot` / `make yocto` 빌드 실행 및 발생 에러 자동 분석·수정<br>• 최종 이미지(`out/rpi3/buildroot/sdcard.img`, `out/rpi3/yocto/sdcard.img`) 생성 및 파티션/무결성 확인 |
 
 ### 3) 실행 및 검증 단계
 | 구분 | 할 일 |

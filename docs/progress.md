@@ -1,0 +1,85 @@
+# SoC 공용플랫폼 진행 현황판 (`progress.md`)
+
+> 최종 업데이트: 2026-12-26 21:05 KST  
+> 설계·로드맵 기준서: [implementation_plan.md](implementation_plan.md) | 아키텍처 검토: [soc_platform_review.md](soc_platform_review.md)  
+> 승계 이력: `RPI 개발` 채팅(보관/Archived, Phase 0~2 기준선) · `SoC 공용플랫폼 개발 검토` 채팅(이전 후 삭제)
+
+## 1. 보드 × OS × 기능 매트릭스
+
+| 보드 (SoC / 아키텍처) | RAM | Buildroot | Yocto (`scarthgap`) | `U-Boot + A/B + Recovery` | 비고 |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **RPi 3B/3B+** (`BCM2710` / `aarch64`) | 1 GB | ✅ 실기 완료 | ✅ 실기 완료 | ⏳ 다음 단계 (Phase 2.5) | Phase 0~2 기준선 |
+| **ODROID-C2** (`S905` / `aarch64`) | 2 GB | 📝 스캐폴드 (1순위) | ⏳ 예정 | ⏳ 예정 | Amlogic `BL1/BL2/FIP` + raw offset |
+| **ODROID-XU4** (`Exynos5422` / `armv7l`) | 2 GB | 📝 스캐폴드 (2순위) | ⏳ 예정 | ⏳ 예정 | 32-bit 멀티 아키텍처 + Exynos `BL1/BL2/TZSW` |
+| **ODROID-C1** (`S805` / `armv7l`) | 1 GB | 📝 스캐폴드 (3순위) | ➖ 제외 권장 | ⏳ 예정 | mainline `meson8b` 헤드리스 검증 우선 |
+
+---
+
+## 2. RPi 3 기준선 산출물 및 실기 검증 수치
+
+| 항목 | Buildroot (`2025.02.x`) | Yocto (`scarthgap`) |
+| :--- | :--- | :--- |
+| **SD 이미지** | `out/buildroot/sdcard.img` (321 MiB) | `out/yocto/sdcard.img` (350 MiB) |
+| **QEMU 이미지** | `out/buildroot/sdcard-qemu.img` (512 MiB sparse) | `out/yocto/sdcard-qemu.img` (512 MiB sparse) |
+| **커널** | Linux `6.6.28-v8` (`Image`, 20 MiB) | Linux `6.6.63-v8` (`Image`, 27 MiB) |
+| **DTB** | `bcm2710-rpi-3-b.dtb`, `bcm2710-rpi-3-b-plus.dtb` | `bcm2710-rpi-3-b.dtb`, `bcm2710-rpi-3-b-plus.dtb` |
+| **Init / SSH / DHCP** | BusyBox init / `dropbear` / `dhcpcd` | `systemd` / `dropbear.socket` / `dhcpcd` |
+| **공통 앱 (`fw-hello`)** | 포함 확인 (`ELF 64-bit aarch64`) | 포함 확인 (`cortexa53 1.0-r0`) |
+| **QEMU 부팅 검증** | 통과 (`rpi3-buildroot login:`) | 통과 (`Multi-User System`) |
+| **실기 RPi 3 부팅 검증** | **통과** (`root` / `rpi`, `fw-hello` 확인) | **통과** (`root`, 비밀번호 없음, `fw-hello` 확인) |
+| **실기 메모리 (total / free)** | `921 MiB / 888 MiB` | `955 MiB / 840 MiB` |
+| **실기 OS 버전** | `Buildroot 2025.02.21` | `RPi 3 Multi-Target Firmware (Yocto) 0.1.0 (scarthgap)` |
+| **빌드 소요 시간 참고** | 초기 ~10분대 | 전체 `4,075` 태스크, 약 1시간 14분 |
+
+*(참고: 이후 새 빌드는 `BOARD` 축 적용에 따라 `out/<board>/<os>/` 경로로 생성됩니다.)*
+
+---
+
+## 3. 완료 요약 ✅
+
+- **Phase 0~2 (RPi 3 기준선)**: Docker 빌드 환경, `common/apps/fw-hello`, Buildroot `2025.02.x` & Yocto `scarthgap` 빌드, QEMU(`raspi3b`) 및 실기 UART 부팅 검증 완료
+- **기술 부채 정리**:
+  - `dropbear 2026.95` `scp_cleantext` 패치 영구화 (`targets/buildroot/external/patches/dropbear/0001-scp-rename-cleantext.patch`)
+  - Yocto `kas` 커밋 SHA 고정 (`poky`, `meta-openembedded`, `meta-raspberrypi`)
+  - Yocto QEMU용 `SERIAL_CONSOLES:append = " 115200;ttyAMA1"` 반영
+  - 로그 경로 통일 (`out/buildroot.log`, `out/yocto.log` → `out/logs/`)
+- **공용플랫폼 구조 전환**:
+  - `Makefile` `BOARD ?= rpi3` 축 도입 및 출력 경로 `out/<board>/<os>/` 전환
+  - RPi 전용 `config.txt`/`cmdline.txt`를 `targets/buildroot/external/board/rpi3/boot/`로 이동
+  - Yocto `meta-rpi-fw` → `meta-plat-common`(벤더 의존성 제거) + `meta-plat-bsp-rpi` 분리
+  - `common/apps/fw-hello`의 `"RPi 3"` 하드코딩 제거
+  - Buildroot `odroid-c2` / `odroid-xu4` / `odroid-c1` 스캐폴드 추가 (`p1` `16M` 정렬)
+  - 로컬 폴더명(`/home/yang/work/agy/soc-platform`) 및 GitHub 저장소(`bf109up-dev/soc-platform`) 이름 전환
+
+---
+
+## 4. 남은 작업 체크리스트 ⏳
+
+### A. Phase 2.5 — `U-Boot + A/B + Recovery` 공용 OTA 기준선 (다음 단계)
+- [ ] `p1` 시작 오프셋 `16 MiB` 이상 정렬 (RPi 3 및 ODROID raw `BL1/BL2/FIP` 영역 충돌 방지)
+- [ ] `U-Boot` + `boot.scr` 기반 5파티션(`p1` boot / `p2` rootfs_A / `p3` rootfs_B / `p4` recovery / `p5` data) 통합 이미지(`genimage` / `wic`) 구성
+- [ ] `boot_a_left` / `boot_b_left` 자동 롤백 및 `p4 (recovery)` 자동 폴백 스크립트 구현
+- [ ] Buildroot / Yocto 양쪽에 `RAUC` (서명 검증 + `.raucb`) 및 부팅 성공 마킹 서비스 통합
+- [ ] `p4 (recovery)` 최소 Buildroot RO OS (`dropbear` + `dhcpcd` + `dd` + `rauc` + `u-boot-tools`) 구성
+- [ ] `A→B` 업데이트, 자동 롤백, `Buildroot ↔ Yocto` 전환, `/data` 보존 실기 검증
+
+### B. ODROID Buildroot 첫 빌드 & 실기 확장
+- [ ] `ODROID-C2` (`S905`, `aarch64`): `make buildroot BOARD=odroid-c2` 빌드 및 `BL1/BL2/FIP + U-Boot` raw fusing / `boot.scr` 연동
+- [ ] `ODROID-XU4` (`Exynos5422`, `armv7l`): `make buildroot BOARD=odroid-xu4` 빌드 및 `BL1/BL2/TZSW` fusing 연동
+- [ ] `ODROID-C1` (`S805`, `armv7l`): `make buildroot BOARD=odroid-c1` 빌드 및 mainline `meson8b` 검증
+
+### C. 선택 / 후속 확장
+- [ ] (선택) RPi 3 Ethernet SSH 접속·DHCP IP 확인, Wi-Fi 설정 추가
+- [ ] Phase A 정책 4가지 확정 ([soc_platform_review.md](soc_platform_review.md) §6) → `manifests/matrix.yaml` · `manifest.json` · `plat-bootctl`
+- [ ] Phase 3 **Ubuntu** (`mmdebstrap` / Ubuntu Base 24.04 LTS arm64 + `.deb`)
+- [ ] Phase 4 **Android** (`android-ab-dynamic-v1`, 2 GB+ SoC / 별도 빌드 서버 확보 후)
+
+---
+
+## 5. 최근 Git 커밋 이력
+
+- `a2662b0` `chore(platform): persist dropbear patch, pin kas SHAs, enable ttyAMA1, and update status`
+- `49435f1` `feat(platform): add BOARD axis, split Yocto layers, scaffold ODROID C2/XU4/C1, and prep soc-platform rename`
+- `b797bd1` `docs: add SoC platform review and update docs for ODROID C2/XU4/C1 migration`
+- `4fa6f98` `docs: set U-Boot + A/B + Recovery as default partition and OTA layout`
+- `99520c5` `docs: add Phase 2.5 A/B + recovery updater plan and checklist`
