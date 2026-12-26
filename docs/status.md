@@ -77,6 +77,13 @@
 - [ ] 빌드 로그 경로 통일 (`out/buildroot.log`, `out/yocto.log` → `out/logs/`)
 - [ ] (선택) Wi-Fi 설정 추가 (현재 유선 Ethernet 우선)
 
+### B-1. A/B + Recovery 업데이터 (Phase 2.5)
+- [ ] `U-Boot` + `boot.scr` 기반 5파티션(`p1` boot / `p2` rootfs_A / `p3` rootfs_B / `p4` recovery / `p5` data) 통합 이미지(`genimage` / `wic`) 구성
+- [ ] `boot_a_left` / `boot_b_left` 카운터 기반 자동 롤백 및 `recovery` 자동 폴백 스크립트 구현
+- [ ] Buildroot / Yocto 양쪽에 `RAUC` (서명 검증 + `.raucb` 번들) 및 부팅 성공 마킹 서비스 통합
+- [ ] `p4 (recovery)` 최소 Buildroot RO OS (`dropbear` + `dhcpcd` + `dd` + `rauc` + `u-boot-tools`) 구성
+- [ ] `A→B` 업데이트, 자동 롤백, `Buildroot ↔ Yocto` 전환, `p5 (/data)` 보존 실기 검증
+
 ### C. 향후 확장 타겟 (Phase 3~4)
 - [ ] **Ubuntu**: `mmdebstrap` / Ubuntu Base 24.04 LTS arm64 + RPi 커널 + `fw-hello` `.deb` 패키징
 - [ ] **Android**: AOSP / `raspberry-vanilla` 기반 매니페스트 (RPi 3 1 GB RAM 제약 고려)

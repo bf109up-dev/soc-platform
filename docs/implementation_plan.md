@@ -82,6 +82,25 @@ flowchart LR
 
 ---
 
+### 2-1. 기본 SD카드 파티션 및 업데이트 구조 (`U-Boot + A/B + Recovery`)
+
+원격 운영 및 멀티 타겟(`Buildroot` / `Yocto`) 전환·복구를 위해 아래 5파티션 구조를 기본으로 채택합니다. (`p1` boot 파티션은 업데이트 시 건드리지 않고 고정 유지합니다.)
+
+```text
+┌──────────────┬──────────────┬──────────────┬───────────────────┬──────────────┐
+│ p1: boot     │ p2: rootfs_A │ p3: rootfs_B │ p4: recovery (RO) │ p5: data     │
+│ FAT32 (64MB) │ ext4         │ ext4         │ Buildroot 최소 OS │ ext4 (나머지) │
+│ U-Boot       │ 슬롯 A       │ 슬롯 B       │ SSH + dd + rauc   │ 설정/모델/로그│
+└──────────────┴──────────────┴──────────────┴───────────────────┴──────────────┘
+```
+
+- **평소 업데이트**: 실행 중이지 않은 슬롯(`A ↔ B`)에 `RAUC` / `SWUpdate` 번들을 기록 후 재부팅
+- **자동 롤백**: `boot_left` 카운트 소진 시 이전 슬롯(`A ↔ B`)으로 자동 복귀
+- **Recovery 복구**: A·B 모두 실패하거나 `fw_setenv boot_target recovery` / UART `run boot_recovery` 진입 시, `p4 (recovery, RO Buildroot 최소 OS)`로 부팅해 `T440s` SSH/UART에서 `p2`/`p3` 원격 재플래싱 (`Buildroot ↔ Yocto` 전환 포함)
+- **공유 데이터(`p5`)**: 설정 파일, AI 모델(`.tflite`), 로그는 업데이트와 분리해 보존
+
+---
+
 ## 3. 단계별 실행 로드맵
 
 ### Phase 0: 프로젝트 스캐폴딩 및 공통 인프라 구축
@@ -120,6 +139,36 @@ Yocto보다 빌드 시간이 훨씬 짧아(최초 15~30분) 하드웨어 Bring-u
   1. `make yocto` 실행 → `out/yocto/sdcard.img` (`.wic` 변환/링크) 생성
   2. SD 카드 플래싱 후 RPi 3 실기 부팅, UART/SSH 및 `fw-hello` 동작 확인
 
+### Phase 2.5: A/B + Recovery 업데이터 구현 및 검증
+원격 환경에서 SD 카드 탈착 없이 안전하게 펌웨어 업데이트·롤백·타겟 전환(`Buildroot ↔ Yocto`)·복구를 수행할 수 있도록 2-1절의 5파티션 구조를 실제 빌드/부트 파이프라인에 통합합니다.
+
+- **파티션 레이아웃 통일 (`genimage` / `wic`)**:
+  - `p1` (`boot`, FAT32, 64MB): RPi 펌웨어 + **U-Boot** + `boot.scr` (업데이트 시 변경하지 않음)
+  - `p2` (`rootfs_A`, ext4): 슬롯 A (Buildroot 또는 Yocto)
+  - `p3` (`rootfs_B`, ext4): 슬롯 B (Buildroot 또는 Yocto)
+  - `p4` (`recovery`, ext4 RO): Buildroot 최소 복구 OS (`dropbear` + `dhcpcd` + `dd` + `rauc` + `u-boot-tools`)
+  - `p5` (`data`, ext4, 나머지): 설정, 모델, 로그 등 영구 데이터 (마운트 `/data`)
+- **부트로더 & 자동 롤백 (`U-Boot` + `uboot.env`)**:
+  - `u-boot` 환경 변수: `boot_order`, `boot_target` (`A`/`B`/`recovery`), `boot_a_left`, `boot_b_left` (기본값 `3`), `upgrade_available`
+  - 정상 부팅 완료 시 사용자 공간(부트 성공 확인 서비스)에서 `boot_left` 카운터를 리셋하고 슬롯을 `good`으로 마킹
+  - 부팅 실패로 카운터가 `0`이 되면 반대 슬롯(`A ↔ B`)으로 자동 롤백, 양쪽 슬롯 모두 실패하면 `p4 (recovery)`로 자동 진입
+- **업데이터 통합 (`RAUC` 우선, 또는 `SWUpdate` 선택)**:
+  - Buildroot (`BR2_EXTERNAL`): `uboot`, `uboot-tools`, `rauc`, `squashfs`/`ext4` A/B 이미지 및 복구용 `recovery.ext4` 생성 설정 추가
+  - Yocto (`meta-rpi-fw`): `meta-rauc` 레이어 추가, `u-boot` 연동, `rauc` 번들(`.raucb`) 생성 레시피 및 부트 성공 확인 `systemd` 서비스 추가
+  - 서명 검증(개발용 키 → 운영용 키 분리)을 통한 손상/미검증 번들 설치 차단
+  - `fw-hello` 및 공통 스크립트에서 현재 부팅 슬롯(`A`/`B`/`recovery`)과 버전 정보 출력 지원
+- **Recovery 진입 및 원격 복구 경로**:
+  - 수동 진입: `fw_setenv boot_target recovery && reboot` 또는 UART 콘솔에서 `run boot_recovery`
+  - 원격 하드 리셋 연계(선택): 스마트 플러그/원격 전원 제어를 통해 행(hang) 발생 시 `boot_left` 차감 → 자동 롤백/Recovery 진입 유도
+- **통합 출력물 (`out/`)**:
+  - `out/ota/sdcard-ab.img` (최초 1회 플래싱용 5파티션 통합 이미지)
+  - `out/ota/buildroot-*.raucb`, `out/ota/yocto-*.raucb` (슬롯 업데이트/전환 번들)
+- **검증 시나리오**:
+  1. **정상 업데이트 (`A → B`)**: 슬롯 A 부팅 상태에서 번들 설치 → 재부팅 → 슬롯 B 부팅 및 `good` 마킹 확인
+  2. **자동 롤백 (`B 실패 → A 복귀`)**: 의도적으로 부팅 실패 상태 유발 → `boot_left` 소진 후 슬롯 A로 자동 복귀 확인
+  3. **타겟 전환 (`Buildroot ↔ Yocto`)**: 한 슬롯에서 다른 OS 번들 설치 및 부팅, `p5 (/data)` 데이터 보존 확인
+  4. **Recovery 복구**: `p4` 진입 → SSH/UART 접속 → `p2`/`p3` 재플래싱 후 정상 부팅 확인
+
 ### Phase 3 (향후 확장): Ubuntu 타겟
 - `mmdebstrap` 또는 Ubuntu Base(24.04 LTS arm64) + RPi 공식 커널/부트로더 조합으로 최소 Ubuntu 루트파일시스템 자동 생성
 - `common/apps`를 `.deb` 패키지로 패키징하여 설치, `genimage`로 동일한 `out/ubuntu/sdcard.img` 포맷 출력
@@ -141,6 +190,7 @@ Yocto보다 빌드 시간이 훨씬 짧아(최초 15~30분) 하드웨어 Bring-u
 2. **네트워크 확인**: Ethernet DHCP 및 Wi-Fi 연결, 호스트에서 SSH 접속 확인
 3. **공통 앱 확인**: `fw-hello` 실행 및 타겟 메타데이터(OS 종류, 빌드 버전, 커널 버전) 출력 확인
 4. **하드웨어 기본 점검**: CPU/메모리 인식, GPIO/I2C/SPI 디바이스 노드 활성화 확인
+5. **A/B + Recovery 업데이트 확인 (Phase 2.5)**: 슬롯 A→B 업데이트, 실패 시 자동 롤백, `p4` recovery 진입/재플래싱, `p5 (/data)` 보존 확인
 
 ---
 
@@ -178,6 +228,7 @@ Yocto보다 빌드 시간이 훨씬 짧아(최초 15~30분) 하드웨어 Bring-u
 | **빌드 환경** | **Docker 컨테이너 기반 빌드** | 호스트 `docker` 그룹 권한 확인 완료 (`DOCKER_OK`) |
 | **테스트 방식** | **실기 SD 카드 테스트 + QEMU (`raspi3b`) 사전 부팅 테스트** | `scripts/qemu.sh` 및 `make qemu-*` 타겟 제공 (Docker 또는 호스트 `qemu-system-aarch64` 활용) |
 | **네트워크 초기 설정** | **유선 Ethernet (DHCP) 우선** | Wi-Fi 설정은 추후 추가 |
+| **기본 파티션 / OTA 구조** | **`U-Boot + A/B + Recovery + Data` (`p1`~`p5`)** | `p4 (recovery)`: RO Buildroot 최소 OS (`dropbear` + `dhcpcd` + `dd` + `rauc`) |
 | **전원 설정 (호스트)** | **어댑터(AC) 연결 시 자동 절전 해제 완료** | `sleep-inactive-ac-type = 'nothing'`, `sleep-inactive-ac-timeout = 0` |
 | **병렬도 / 캐시 정책** | `BB_NUMBER_THREADS = "8"`, `PARALLEL_MAKE = "-j 8"` | 13 GiB RAM OOM 방지, `cache/dl` 및 `cache/sstate` 영구 마운트 |
 | **SSH 인증** | 초기 비밀번호 로그인 (추후 공개키 등록 가능) | 현재 호스트에 `~/.ssh/*.pub` 없음 |
