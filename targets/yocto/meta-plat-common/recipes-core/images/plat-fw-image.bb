@@ -1,4 +1,4 @@
-SUMMARY = "Headless Raspberry Pi 3 64-bit Firmware Image"
+SUMMARY = "Headless SoC Platform Firmware Image"
 LICENSE = "MIT"
 
 require recipes-core/images/core-image-minimal.bb

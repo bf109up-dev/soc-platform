@@ -1,6 +1,6 @@
 # 원격 개발·디버깅 및 Edge AI 환경 구성도
 
-기준 저장소: [`bf109up-dev/rpi`](https://github.com/bf109up-dev/rpi) (로컬 경로: `/home/yang/work/agy/rpi`, 추후 `soc-platform`으로 이름 변경 예정)
+기준 저장소: [`bf109up-dev/soc-platform`](https://github.com/bf109up-dev/soc-platform) (로컬 경로: `/home/yang/work/agy/soc-platform`)
 
 ---
 
@@ -96,7 +96,7 @@ sequenceDiagram
 
 ## 6. 초기 세팅 체크리스트
 
-- [ ] Antigravity **Projects**에 프로젝트 경로 등록 (이름 변경 시 `soc-platform` 경로로 갱신)
+- [ ] Antigravity **Projects**에 `/home/yang/work/agy/soc-platform` 등록
 - [ ] T440s에 Linux / `sshd` / 절전 해제 및 T14 → T440s SSH 키 인증 설정
 - [ ] T440s USB-to-TTL 연결 및 보드별 UART 상시 로깅 `systemd` 서비스 등록 (`rpi3`, `odroid-c2`, `odroid-xu4`, `odroid-c1`)
 - [ ] **`U-Boot + A/B + Recovery` (`p1`~`p5`, `p1` `16 MiB+` 정렬)** 파티션 레이아웃 및 `p4 (recovery)` Read-Only Buildroot 이미지 구성

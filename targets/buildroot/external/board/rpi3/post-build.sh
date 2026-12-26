@@ -26,8 +26,8 @@ Welcome to RPi 3 Multi-Target Firmware (Buildroot aarch64)
 Run 'fw-hello' to inspect OS, kernel, and memory info.
 EOF
 
-# Copy custom common config.txt into buildroot images dir if available
+# Copy board-specific boot configs into buildroot images dir if available
 if [[ -n "${BINARIES_DIR:-}" && -d "${BINARIES_DIR}/rpi-firmware" ]]; then
-    cp -f "${REPO_ROOT}/common/configs/config.txt" "${BINARIES_DIR}/rpi-firmware/config.txt"
-    cp -f "${REPO_ROOT}/common/configs/cmdline.txt" "${BINARIES_DIR}/rpi-firmware/cmdline.txt"
+    cp -f "${BOARD_DIR}/boot/config.txt" "${BINARIES_DIR}/rpi-firmware/config.txt"
+    cp -f "${BOARD_DIR}/boot/cmdline.txt" "${BINARIES_DIR}/rpi-firmware/cmdline.txt"
 fi

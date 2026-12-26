@@ -49,7 +49,7 @@ int main(void) {
     gethostname(hostname, sizeof(hostname) - 1);
 
     printf("========================================\n");
-    printf(" fw-hello v%s (RPi 3 Multi-Target FW)\n", FW_HELLO_VERSION);
+    printf(" fw-hello v%s (SoC Platform FW)\n", FW_HELLO_VERSION);
     printf("========================================\n");
     printf("Host    : %s\n", hostname);
     print_os_pretty_name();

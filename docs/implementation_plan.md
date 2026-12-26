@@ -1,6 +1,6 @@
 # SoC 공용플랫폼 멀티 타겟 펌웨어 구축 계획
 
-현재 저장소(`/home/yang/work/agy/rpi`, 추후 `soc-platform`으로 이름 변경 예정)에서 **Raspberry Pi 3** 기준선(Buildroot / Yocto 실기 검증 완료)을 바탕으로 **ODROID(`C2`, `XU4`, `C1`)** 및 향후 **RPi 4/5, i.MX, Rockchip, Qualcomm**과 **Ubuntu / Android**까지 확장하는 공용플랫폼 설계 및 실행 계획입니다.
+현재 저장소(`/home/yang/work/agy/soc-platform`)에서 **Raspberry Pi 3** 기준선(Buildroot / Yocto 실기 검증 완료)을 바탕으로 **ODROID(`C2`, `XU4`, `C1`)** 및 향후 **RPi 4/5, i.MX, Rockchip, Qualcomm**과 **Ubuntu / Android**까지 확장하는 공용플랫폼 설계 및 실행 계획입니다.
 
 ---
 
@@ -24,7 +24,7 @@
 핵심 원칙은 **공통 자산(`common/`)과 보드/SoC BSP(`soc/`, `boards/`), OS별 빌드 시스템(`targets/` 또는 `os/`)의 완전한 분리**, 그리고 **단일 진입점(`Makefile`)과 `out/<board>/<os>/` 산출물 통일**입니다.
 
 ```text
-<repo-root>/                    # 현행: /home/yang/work/agy/rpi (추후 soc-platform)
+/home/yang/work/agy/soc-platform/
 ├── Makefile                    # 통합 빌드/플래싱 진입점 (BOARD?=rpi3 지원, make buildroot / make yocto)
 ├── README.md                   # 프로젝트 가이드 및 보드 연결 방법
 ├── common/                     # OS·SoC 독립적 공통 펌웨어 자산
@@ -104,7 +104,7 @@ flowchart LR
 ## 3. 단계별 실행 로드맵
 
 ### Phase 0: 프로젝트 스캐폴딩 및 공통 인프라 구축 (✅ RPi 3 기준선 완료)
-- Git 저장소 초기화 및 기본 디렉토리 구조 생성 (추후 `soc-platform` 이름 변경 검토)
+- Git 저장소 초기화 및 기본 디렉토리 구조 생성 (`soc-platform`으로 전환)
 - `.gitignore` 구성 (`cache/`, `out/`, 빌드 임시 디렉토리 제외)
 - 공통 샘플 앱 `common/apps/fw-hello` 작성 (CMake 기반, 부팅 시 시스템 정보 및 버전 출력 → Buildroot/Yocto 양쪽에서 동일 소스를 빌드·실행하는 E2E 검증용)
 - 타겟별 Docker 빌드 환경(`docker/buildroot.Dockerfile`, `docker/yocto.Dockerfile`) 및 통합 `Makefile` 구성

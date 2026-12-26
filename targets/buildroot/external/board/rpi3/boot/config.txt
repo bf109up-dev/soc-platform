@@ -1,4 +1,4 @@
-# Common Raspberry Pi 3B / 3B+ 64-bit headless configuration
+# Raspberry Pi 3B / 3B+ 64-bit headless configuration
 arm_64bit=1
 kernel=Image
 enable_uart=1

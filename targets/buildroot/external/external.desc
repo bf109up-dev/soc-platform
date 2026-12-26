@@ -1,2 +1,2 @@
 name: RPI_FW
-desc: Raspberry Pi 3 Multi-Target Firmware BR2_EXTERNAL tree
+desc: SoC Platform Multi-Target Firmware BR2_EXTERNAL tree (RPi 3, ODROID C2/XU4/C1)

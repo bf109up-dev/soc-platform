@@ -4,7 +4,7 @@ LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda
 
 inherit cmake
 
-# Pull directly from the shared OS-independent app directory
+# Pull directly from the shared OS/SoC-independent app directory
 FILESEXTRAPATHS:prepend := "${THISDIR}/../../../../../common/apps/fw-hello:"
 SRC_URI = " \
     file://CMakeLists.txt \

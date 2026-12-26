@@ -1,0 +1,25 @@
+header:
+  version: 14
+  includes:
+    - ../base/scarthgap.yml
+
+machine: raspberrypi3-64
+
+repos:
+  meta-plat-bsp-rpi:
+    path: meta-plat-bsp-rpi
+
+  meta-raspberrypi:
+    url: https://github.com/agherzan/meta-raspberrypi.git
+    branch: scarthgap
+    path: repos/meta-raspberrypi
+
+local_conf_header:
+  board_rpi3: |
+    ENABLE_UART = "1"
+    GPU_MEM = "64"
+    DISABLE_SPLASH = "1"
+    IMAGE_FSTYPES = "wic.bz2 wic"
+    WKS_FILE = "sdimage-raspberrypi.wks"
+    ENABLE_I2C = "1"
+    ENABLE_SPI_BUS = "1"

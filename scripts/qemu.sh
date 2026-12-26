@@ -2,11 +2,18 @@
 set -euo pipefail
 
 TARGET="${1:-buildroot}"
+BOARD="${2:-${BOARD:-rpi3}}"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OUT_DIR="${ROOT_DIR}/out/${TARGET}"
+OUT_DIR="${ROOT_DIR}/out/${BOARD}/${TARGET}"
 
 if [[ "$TARGET" != "buildroot" && "$TARGET" != "yocto" ]]; then
-    echo "Usage: $0 [buildroot|yocto]"
+    echo "Usage: $0 [buildroot|yocto] [board]"
+    exit 1
+fi
+
+if [[ "$BOARD" != "rpi3" ]]; then
+    echo "[ERROR] QEMU machine profile is currently configured only for BOARD=rpi3 (got: ${BOARD})."
+    echo "Use real hardware flashing (make flash) or add a QEMU profile for ${BOARD}."
     exit 1
 fi
 

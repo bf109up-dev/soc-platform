@@ -96,12 +96,12 @@
 - [ ] `A→B` 업데이트, 자동 롤백, `Buildroot ↔ Yocto` 전환, `p5 (/data)` 보존 실기 검증
 
 ### B-2. 공용플랫폼 확장 준비 (Phase A & ODROID 마이그레이션)
-- [ ] `Makefile`에 `BOARD ?= rpi3` 축 도입 및 출력 경로 `out/<board>/<os>/` 전환
-- [ ] `common/configs/{config.txt,cmdline.txt}`를 RPi 전용 보드 경로로 이동 (순수 공통 자산만 `common/` 유지)
-- [ ] Yocto `meta-rpi-fw`를 `meta-plat-common`(벤더 의존성 제거) + `meta-plat-bsp-rpi`로 분리
-- [ ] `common/apps/fw-hello`의 `"RPi 3"` 하드코딩 제거
-- [ ] Buildroot 기준 ODROID 확장: `odroid-c2` → `odroid-xu4` → `odroid-c1`
-- [ ] (선택) 로컬 폴더명(`/home/yang/work/agy/rpi` → `soc-platform`) 및 GitHub 저장소명 변경
+- [x] `Makefile`에 `BOARD ?= rpi3` 축 도입 및 출력 경로 `out/<board>/<os>/` 전환
+- [x] `common/configs/{config.txt,cmdline.txt}`를 RPi 전용 보드 경로로 이동 (순수 공통 자산만 `common/` 유지)
+- [x] Yocto `meta-rpi-fw`를 `meta-plat-common`(벤더 의존성 제거) + `meta-plat-bsp-rpi`로 분리
+- [x] `common/apps/fw-hello`의 `"RPi 3"` 하드코딩 제거
+- [x] Buildroot 기준 ODROID 스캐폴드 추가: `odroid-c2` → `odroid-xu4` → `odroid-c1` (빌드 직전 단계)
+- [ ] 로컬 폴더명(`/home/yang/work/agy/rpi` → `/home/yang/work/agy/soc-platform`) 및 GitHub 저장소명 변경 (사용자 터미널에서 `mv` 실행)
 
 ### C. 향후 확장 타겟 (Phase 3~4)
 - [ ] **Ubuntu**: `mmdebstrap` / Ubuntu Base 24.04 LTS arm64 + RPi 커널 + `fw-hello` `.deb` 패키징

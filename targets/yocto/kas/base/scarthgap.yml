@@ -1,13 +1,12 @@
 header:
   version: 14
 
-machine: raspberrypi3-64
-distro: rpi-fw
-target: rpi-fw-image
+distro: plat-fw
+target: plat-fw-image
 
 repos:
-  meta-rpi-fw:
-    path: meta-rpi-fw
+  meta-plat-common:
+    path: meta-plat-common
 
   poky:
     url: https://git.yoctoproject.org/poky
@@ -27,23 +26,11 @@ repos:
       meta-networking:
       meta-python:
 
-  meta-raspberrypi:
-    url: https://github.com/agherzan/meta-raspberrypi.git
-    branch: scarthgap
-    path: repos/meta-raspberrypi
-
 local_conf_header:
   standard: |
     CONF_VERSION = "2"
     PACKAGE_CLASSES = "package_ipk"
     INIT_MANAGER = "systemd"
-    ENABLE_UART = "1"
-    GPU_MEM = "16"
-    DISABLE_SPLASH = "1"
-    IMAGE_FSTYPES = "wic.bz2 wic"
-    WKS_FILE = "sdimage-raspberrypi.wks"
-    ENABLE_I2C = "1"
-    ENABLE_SPI_BUS = "1"
   parallelism: |
     # Tuned for 13 GiB RAM host to prevent OOM during linking
     BB_NUMBER_THREADS = "8"
