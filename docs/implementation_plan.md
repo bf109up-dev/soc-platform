@@ -179,14 +179,41 @@ Yocto보다 빌드 시간이 훨씬 짧아(최초 15~30분) 하드웨어 Bring-u
 - `common/apps`는 Android NDK 또는 Soong(`Android.bp`)으로 네이티브 서비스 통합
 - Android는 Linux `p1~p5` ext4 레이아웃과 분리된 **`android-ab-dynamic-v1`** 저장소 프로파일(`super`, `vbmeta`, `misc`/BCB, AVB 2.0) 사용
 
-### Phase A (공용플랫폼 전환 & ODROID `C2 / XU4 / C1` 마이그레이션)
-- **기반 정리**: `Makefile`에 `BOARD ?= rpi3` 축 도입, `out/<board>/<os>/` 분리, `common/configs/{config.txt,cmdline.txt}` 보드 경로 이동, `meta-rpi-fw` → `meta-plat-common` + `meta-plat-bsp-rpi` 분리, `fw-hello`의 `"RPi 3"` 하드코딩 제거
-- **ODROID Buildroot 우선 확장 순서**:
-  1. **ODROID-C2** (`Amlogic S905`, `aarch64`, 2 GB) — RPi 3와 동일 아키텍처, raw offset `BL1/BL2/FIP` + `U-Boot` (`ttyAML0`) 검증
-  2. **ODROID-XU4** (`Samsung Exynos5422`, **`armv7l/armhf`**, 2 GB) — 32-bit 멀티 아키텍처 + Exynos `BL1/BL2/TZSW` (`ttySAC2`) 검증
-  3. **ODROID-C1** (`Amlogic S805`, **`armv7l/armhf`**, 1 GB) — mainline `meson8b` 헤드리스 검증 우선 (**Yocto `scarthgap`는 제외 권장**, Buildroot 중심)
-- **공용 `U-Boot + A/B + Recovery` 연동**: 4보드 모두 `U-Boot` 기반이므로 `boot.scr` / `boot_left` / `p4 recovery` / `RAUC` 구조를 공유하고, `p1` 시작 오프셋은 `16 MiB` 이상으로 통일
-- **이후 다중 SoC 확장**: RPi 4/5(`U-Boot` vs `tryboot` 백엔드 검증) → NXP i.MX / Rockchip → Qualcomm(`UEFI/ABL`, `qdl`) 순으로 확장하며, 사용자 공간은 **`plat-bootctl` 공통 계약**만 참조
+### Phase A: 공용플랫폼 전환 & ODROID (`C2 → XU4 → C1`) Buildroot · Yocto 빌드 계획
+
+- **기반 정리 (✅ 완료)**: `Makefile` `BOARD ?= rpi3` 축 도입, `out/<board>/<os>/` 분리, `common/configs/{config.txt,cmdline.txt}` 보드 경로 이동, `meta-rpi-fw` → `meta-plat-common` + `meta-plat-bsp-rpi` 분리, `fw-hello` `"RPi 3"` 하드코딩 제거, Buildroot `odroid-c2`/`xu4`/`c1` 스캐폴드 추가
+
+#### A-1. Buildroot (`2025.02.x`) 빌드 & 실기 Bring-up (`C2 → XU4 → C1`)
+Yocto보다 빌드/반복 검증이 빠르므로 Buildroot로 먼저 커널·부트로더·UART·`fw-hello`를 검증합니다.
+
+| 순서 | 보드 (SoC / Arch / RAM) | 커널 / Defconfig | 부트로더 & Raw Fusing | UART / 검증 포인트 |
+| :---: | :--- | :--- | :--- | :--- |
+| **1** | **ODROID-C2** (`S905` / `aarch64` / 2 GB) | mainline `defconfig` (`meson-gxbb-odroidc2.dtb`) | Amlogic `BL1/BL2/FIP` + `U-Boot` (`sd_fusing.sh`, `0..16M` 예약) | `ttyAML0` (115200), `make buildroot BOARD=odroid-c2`, `out/odroid-c2/buildroot/` |
+| **2** | **ODROID-XU4** (`Exynos5422` / `armv7l` / 2 GB) | mainline `exynos_defconfig` (`exynos5422-odroidxu4.dtb`) | Samsung `BL1/BL2/TZSW` + `U-Boot` (`sd_fusing.sh`, `0..16M` 예약) | `ttySAC2` (115200), **32-bit 멀티 아키텍처** 검증, `make buildroot BOARD=odroid-xu4` |
+| **3** | **ODROID-C1** (`S805` / `armv7l` / 1 GB) | mainline `multi_v7_defconfig` (`meson8b-odroidc1.dtb`) | Amlogic S805 `BL1` + `U-Boot` (`0..16M` 예약) | `ttyAML0` (115200), legacy 3.10 대신 mainline 헤드리스 검증 우선 |
+
+- **보드별 공통 완료 기준**:
+  1. Docker 기반 빌드 통과 (`out/<board>/buildroot/sdcard.img`, `Image`/`zImage`, `*.dtb`)
+  2. `BL1/BL2/TZSW/FIP + U-Boot` raw fusing 스크립트(`targets/buildroot/external/board/<board>/sd_fusing.sh`) 및 `boot.scr` 작성
+  3. 실기 부팅 후 UART 로그인, Ethernet DHCP/SSH, `fw-hello` 실행 및 메모리 인식 확인
+
+#### A-2. Yocto (`scarthgap`) 확장 빌드 계획 (`C2 → XU4`, `C1` 제외)
+공통 레이어(`meta-plat-common`, `LAYERDEPENDS = "core"`)는 수정 없이 재사용하고, 보드별 얇은 BSP 글루 레이어와 `kas` 설정만 추가합니다.
+
+| 순서 | 보드 (`MACHINE`) | BSP 업스트림 레이어 (커밋 SHA 고정) | 추가할 내부 구성 | 산출물 / 검증 |
+| :---: | :--- | :--- | :--- | :--- |
+| **1** | **ODROID-C2** (`odroid-c2`) | `meta-meson` *(또는 `scarthgap` 호환 커밋 확인)* | `meta-plat-bsp-amlogic` + `kas/board/odroid-c2.yml` + `targets/yocto/build.sh` 분기 | `out/odroid-c2/yocto/sdcard.img` (`.wic`), `systemd` + `fw-hello` + `ttyAML0` |
+| **2** | **ODROID-XU4** (`odroid-xu4`) | `meta-odroid` *(또는 `scarthgap` 호환 커밋 확인)* | `meta-plat-bsp-odroid` (또는 `meta-plat-bsp-exynos`) + `kas/board/odroid-xu4.yml` + `build.sh` 분기 | `out/odroid-xu4/yocto/sdcard.img` (`.wic`), `armhf` `systemd` + `fw-hello` + `ttySAC2` |
+| **제외** | **ODROID-C1** (`S805`, 1 GB) | - | **Buildroot 전용 정책** (`scarthgap` 레이어/RAM 제약으로 제외) | Buildroot만 유지 |
+
+- **주의사항**:
+  - `meta-meson` / `meta-odroid`는 `meta-raspberrypi`보다 LTS(`scarthgap`) 추종이 느릴 수 있으므로 **착수 전 `scarthgap` 브랜치/호환 커밋 SHA를 먼저 확인하고 `kas`에 고정**합니다.
+  - 호스트 RAM 13 GiB 기준 OOM 방지를 위해 기존 `BB_NUMBER_THREADS = "8"`, `PARALLEL_MAKE = "-j 8"` 및 공유 `cache/dl`, `cache/sstate`를 그대로 사용합니다.
+  - Buildroot에서 먼저 `BL1/BL2/TZSW/FIP` + `boot.scr` 부팅이 검증된 보드부터 Yocto 이미지에 동일 부트 구성을 이식합니다.
+
+#### A-3. 공용 `U-Boot + A/B + Recovery` 연동 및 이후 확장
+- RPi 3(Phase 2.5)와 ODROID 3종 모두 **`U-Boot` 기반**이므로 `boot.scr` / `boot_a_left`·`boot_b_left` / `p4 (recovery)` RO Buildroot / `RAUC` 구조를 공유하고, `p1` 시작 오프셋은 `16 MiB` 이상으로 통일합니다.
+- 이후 다중 SoC 확장: RPi 4/5(`U-Boot` vs `tryboot` 백엔드 검증) → NXP i.MX / Rockchip → Qualcomm(`UEFI/ABL`, `qdl`) 순으로 확장하며, 사용자 공간은 **`plat-bootctl` 공통 계약**만 참조합니다.
 
 > [!WARNING]
 > **RPi 3 하드웨어 메모리 제약 (1 GB RAM) 참고**
