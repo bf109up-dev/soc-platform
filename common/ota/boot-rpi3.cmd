@@ -55,23 +55,25 @@ else
     fi
 fi
 
-setenv bootargs "console=serial0,115200 console=ttyAMA0,115200 root=${rootdev} rootfstype=ext4 rootwait ${rootopts} rauc.slot=${rauc_slot}"
+setenv bootargs "console=serial0,115200 console=ttyAMA0,115200 root=${rootdev} rootfstype=ext4 rootwait ${rootopts} panic=10 rauc.slot=${rauc_slot}"
 echo "[OTA] Loading mmc 0:${bootpart}:/boot/Image ..."
 
 if ext4load mmc 0:${bootpart} ${kernel_addr_r} /boot/Image; then
     echo "[OTA] Booting slot=${rauc_slot} (${rootdev}, ${rootopts})"
     booti ${kernel_addr_r} - ${fdt_addr}
+    echo "[OTA] ERROR: booti failed for slot=${rauc_slot}!"
+    if test "${bootpart}" != "4"; then
+        echo "[OTA] Resetting to retry / roll back via BOOT_ORDER..."
+        reset
+    else
+        echo "[OTA] FATAL: Failed to boot recovery kernel from mmc 0:4!"
+    fi
 else
     echo "[OTA] ERROR: Failed to load /boot/Image from mmc 0:${bootpart}!"
     if test "${bootpart}" != "4"; then
-        echo "[OTA] Falling back to recovery (p4 RO)..."
-        setenv bootpart 4
-        setenv rootdev "/dev/mmcblk0p4"
-        setenv rootopts "ro"
-        setenv rauc_slot "recovery"
-        setenv bootargs "console=serial0,115200 console=ttyAMA0,115200 root=${rootdev} rootfstype=ext4 rootwait ${rootopts} rauc.slot=${rauc_slot}"
-        if ext4load mmc 0:4 ${kernel_addr_r} /boot/Image; then
-            booti ${kernel_addr_r} - ${fdt_addr}
-        fi
+        echo "[OTA] Resetting to retry / roll back via BOOT_ORDER (attempts already decremented)..."
+        reset
+    else
+        echo "[OTA] FATAL: Failed to load recovery kernel from mmc 0:4!"
     fi
 fi

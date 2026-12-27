@@ -19,7 +19,7 @@ mkdir -p "${STAGE_DIR}" "${EMPTY_ROOT}" "${GENIMAGE_TMP}"
 trap 'rm -rf "${STAGE_DIR}" "${EMPTY_ROOT}" "${GENIMAGE_TMP}"' EXIT
 
 # Validate required artifacts from Buildroot A/B
-for req in u-boot.bin boot.scr uboot-env.bin rootfs.ext4 bcm2710-rpi-3-b.dtb bcm2710-rpi-3-b-plus.dtb; do
+for req in u-boot.bin boot.scr rootfs.ext4 bcm2710-rpi-3-b.dtb bcm2710-rpi-3-b-plus.dtb; do
     if [[ ! -f "${BR_AB_OUT}/images/${req}" ]]; then
         echo "[ERROR] Missing Buildroot A/B artifact: ${BR_AB_OUT}/images/${req}"
         exit 1
@@ -40,7 +40,6 @@ cp -f "${BR_AB_OUT}/images/bcm2710-rpi-3-b.dtb" "${STAGE_DIR}/"
 cp -f "${BR_AB_OUT}/images/bcm2710-rpi-3-b-plus.dtb" "${STAGE_DIR}/"
 cp -f "${BR_AB_OUT}/images/u-boot.bin" "${STAGE_DIR}/u-boot.bin"
 cp -f "${BR_AB_OUT}/images/boot.scr" "${STAGE_DIR}/boot.scr"
-cp -f "${BR_AB_OUT}/images/uboot-env.bin" "${STAGE_DIR}/uboot.env"
 
 # Stage p2 (Slot A = Buildroot A/B)
 cp -f "${BR_AB_OUT}/images/rootfs.ext4" "${STAGE_DIR}/rootfs_a.ext4"

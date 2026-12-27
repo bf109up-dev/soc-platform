@@ -8,10 +8,12 @@ core_freq=250
 # Disable splash / rainbow to speed up headless boot
 disable_splash=1
 
-# Basic peripheral buses
+# Basic peripheral buses & hardware watchdog (required for auto-rollback on hang)
 dtparam=i2c_arm=on
 dtparam=spi=on
 dtparam=audio=off
+dtparam=watchdog=on
 
-# Memory split
-gpu_mem=64
+# Memory split (32M is the minimum compatible with standard start.elf/fixup.dat;
+# gpu_mem=16 requires cut-down start_cd.elf/fixup_cd.dat)
+gpu_mem=32

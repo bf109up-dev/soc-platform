@@ -34,7 +34,7 @@ BR2_PACKAGE_RPI_FIRMWARE=y
 BR2_PACKAGE_RPI_FIRMWARE_BOOTCODE_BIN=y
 BR2_PACKAGE_RPI_FIRMWARE_VARIANT_PI=y
 
-# U-Boot 2025.01 (rpi_arm64) + A/B boot.scr + initial uboot.env
+# U-Boot 2025.01 (rpi_arm64) + A/B boot.scr (uboot.env created by saveenv on first boot)
 BR2_TARGET_UBOOT=y
 BR2_TARGET_UBOOT_BUILD_SYSTEM_KCONFIG=y
 BR2_TARGET_UBOOT_BOARD_DEFCONFIG="rpi_arm64"
@@ -48,13 +48,11 @@ BR2_TARGET_UBOOT_NEEDS_GNUTLS=y
 BR2_PACKAGE_UBOOT_TOOLS=y
 BR2_PACKAGE_UBOOT_TOOLS_FWPRINTENV=y
 
-# Host U-Boot tools (boot.scr + uboot-env.bin)
+# Host U-Boot tools (boot.scr only; uboot.env is created by boot.scr saveenv on
+# first boot so U-Boot preserves its compiled-in default env such as bootcmd/kernel_addr_r)
 BR2_PACKAGE_HOST_UBOOT_TOOLS=y
 BR2_PACKAGE_HOST_UBOOT_TOOLS_BOOT_SCRIPT=y
 BR2_PACKAGE_HOST_UBOOT_TOOLS_BOOT_SCRIPT_SOURCE="/workspace/common/ota/boot-rpi3.cmd"
-BR2_PACKAGE_HOST_UBOOT_TOOLS_ENVIMAGE=y
-BR2_PACKAGE_HOST_UBOOT_TOOLS_ENVIMAGE_SOURCE="/workspace/common/ota/uboot-env.txt"
-BR2_PACKAGE_HOST_UBOOT_TOOLS_ENVIMAGE_SIZE="0x4000"
 
 # RAUC OTA updater (target + host bundle creator)
 BR2_PACKAGE_RAUC=y
