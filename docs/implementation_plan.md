@@ -275,3 +275,10 @@ Yocto보다 빌드/반복 검증이 빠르므로 Buildroot로 먼저 커널·부
 ### 향후 확장 예정 타겟 (1차 범위 제외)
 - **Phase 3**: Ubuntu (`mmdebstrap` / Ubuntu Base + RPi 커널)
 - **Phase 4**: Android (AOSP / `raspberry-vanilla` 기반, RPi 3 1 GB RAM 제약 고려)
+
+---
+
+## 7. 후속 TODO (연계 채팅)
+
+- [ ] **원격 디버깅 환경 구성 및 검증**: [원격디버깅](conversation://d9a661a4-3b9c-4281-aad9-4729d84beaa6) (`T14 → T440s → 보드 + 스마트 플러그` 원격 전원/UART/HIL 연동)
+- [ ] **단일 CIP 커널(`linux-6.12-cip`) 및 Yocto 6.0 (`Wrynose`) 사전 검토**: [사전 검토: linux-6.12-cip & Yocto 6.0 (Wrynose)](conversation://b4abaa8d-bc12-478e-90ae-270f08138de9) (보드별 드라이버·DTB·`Kconfig` 갭 및 `meta-plat-*` / 업스트림 `wrynose` 호환성 감사; 기준: [soc_platform_review.md](soc_platform_review.md) §7)

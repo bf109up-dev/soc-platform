@@ -1,6 +1,7 @@
 # SoC 공용플랫폼 진행 현황판 (`progress.md`)
 
-> 최종 업데이트: 2026-12-27 10:16 KST  
+> 최종 업데이트: 2026-12-27 10:19 KST  
+> 현재 HEAD: `4f6d7d0ae4` (`main`, `origin/main`과 동기화됨; 워킹트리에 Phase 2.5 미커밋 작업분 존재)  
 > 설계·로드맵 기준서: [implementation_plan.md](implementation_plan.md) | 아키텍처 검토: [soc_platform_review.md](soc_platform_review.md)  
 > 승계 이력: `RPI 개발` 채팅(보관/Archived, Phase 0~2 기준선) · `SoC 공용플랫폼 개발 검토` 채팅(이전 후 삭제)
 
@@ -8,7 +9,7 @@
 
 | 보드 (SoC / 아키텍처) | RAM | Buildroot | Yocto (`scarthgap`) | `U-Boot + A/B + Recovery` | 비고 |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **RPi 3B/3B+** (`BCM2710` / `aarch64`) | 1 GB | ✅ 실기 완료 | ✅ 실기 완료 | ⏳ 다음 단계 (Phase 2.5) | Phase 0~2 기준선 |
+| **RPi 3B/3B+** (`BCM2710` / `aarch64`) | 1 GB | ✅ 실기 완료 | ✅ 실기 완료 | ⏳ 진행 중 (별도 채팅) | Phase 0~2 기준선; Phase 2.5 미커밋 작업 및 `rpi3-ab` 빌드 진행 중 |
 | **ODROID-C2** (`S905` / `aarch64`) | 2 GB | ✅ 빌드 완료 (실기 대기) | ✅ 빌드 완료 (실기 대기) | ⏳ 예정 | BR: `BL1/BL2/FIP + U-Boot 2025.01` (`p1` 16M) / Yocto: `meta-meson` `fitImage` |
 | **ODROID-XU4** (`Exynos5422` / `armv7l`) | 2 GB | ✅ 빌드 완료 (실기 대기) | ⏳ 예정 | ⏳ 예정 | 32-bit `armhf` + `U-Boot 2025.01`, `p1` 16M (`BL1/BL2/TZSW` 별도 fusing) |
 | **ODROID-C1** (`S805` / `armv7l`) | 1 GB | ✅ 빌드 완료 (실기 대기) | ➖ 제외 권장 | ⏳ 예정 | mainline `meson8b` + `boot.scr`, `p1` 16M (`BL1/U-Boot` 별도 fusing) |
@@ -55,7 +56,9 @@
 
 ## 4. 남은 작업 체크리스트 ⏳
 
-### A. Phase 2.5 — `U-Boot + A/B + Recovery` 공용 OTA 기준선 (다음 단계)
+### A. Phase 2.5 — `U-Boot + A/B + Recovery` 공용 OTA 기준선 (진행 중 · 별도 채팅)
+> 현재 워킹트리에 미커밋 구현이 반영되어 있으며(`Makefile` `ota*` 타겟, `common/ota/`, `scripts/build-ota-image.sh`, `rpi3_{ab,recovery}_defconfig`, `targets/yocto/kas/board/rpi3-64-ota.yml`, `targets/yocto/meta-plat-ota/`, `fw-hello` `rauc.slot=` 출력 추가 등), `out/logs/rpi3-ab-buildroot-20261227-100323.log`에서 `rpi3-ab` Buildroot 빌드가 진행 중입니다. (커밋/검증 완료 후 아래 항목 체크 예정)
+
 - [ ] `p1` 시작 오프셋 `16 MiB` 이상 정렬 (RPi 3 및 ODROID raw `BL1/BL2/FIP` 영역 충돌 방지)
 - [ ] `U-Boot` + `boot.scr` 기반 5파티션(`p1` boot / `p2` rootfs_A / `p3` rootfs_B / `p4` recovery / `p5` data) 통합 이미지(`genimage` / `wic`) 구성
 - [ ] `boot_a_left` / `boot_b_left` 자동 롤백 및 `p4 (recovery)` 자동 폴백 스크립트 구현
@@ -83,6 +86,7 @@
 
 ## 5. 최근 Git 커밋 이력
 
+- `4f6d7d0` `docs: record ODROID-C2 Yocto 2nd rebuild and sync plan/progress`
 - `96aa5e5` `feat(yocto): add ODROID-C2 (meta-meson scarthgap) reusing meta-plat-common unchanged`
 - `f587ad3` `feat(odroid-c1): complete first mainline meson8b Buildroot build with 16M-aligned layout`
 - `4da5d0f` `feat(odroid-xu4): complete first 32-bit armhf Buildroot build with U-Boot 2025.01 and 16M-aligned layout`

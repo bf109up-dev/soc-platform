@@ -314,3 +314,67 @@ flowchart LR
 2. **실제 운영할 `SoC × OS` 매트릭스**: 4개 OS(Buildroot, Yocto, Ubuntu, Android)의 역할을 어떻게 구분할지? (예: Buildroot는 전 보드 Recovery + RPi Bring-up 전용, Android는 2 GB+ SoC 한정 등)
 3. **목표 성격 (보안 강도)**: **외부 상용 양산**(HAB/AHAB/AVB2, HSM 서명, 안티롤백, SBOM/라이선스 컴플라이언스 필수)인지, **내부 R&D/Edge-AI 공용 플랫폼**(서명된 RAUC + 빠른 HIL 반복 검증 중심)인지?
 4. **빌드/CI 인프라 계획**: 당분간 현재 `T14 + T440s (+ DS220+)` 구성을 확장할지, 아니면 Phase C/D용 전용 빌드 서버(32~64+ GiB RAM, 공유 `sstate`)를 별도 도입할지?
+
+---
+
+## 7. 단일 CIP 커널(`6.12-cip`) 및 Yocto 6.0 (`Wrynose`) 전환 검토
+
+> 추가 검토일: 2026-12-27  
+> 대상 보드: `RPi 3B/3B+`, `RPi 4B`(진행 중), `ODROID-C2`, `ODROID-XU4`, `ODROID-C1`
+
+### 7-1. 기준 버전 및 구조적 충돌 지점
+
+| 축 | 선정 기준 | 핵심 특징 |
+| :--- | :--- | :--- |
+| **단일 CIP 커널** | **`linux-6.12-cip`** (SLTS) | 2025-05 ~ **2035-06** 장기 지원, `PREEMPT_RT` 메인라인 병합. 현재 ODROID Buildroot 3종이 이미 `6.12.123`이라 전환 비용이 가장 낮음 *(대안 `6.1-cip`는 ODROID 6.12에서 다운그레이드라 비권장)* |
+| **Yocto 6.0** | **`Wrynose` LTS** (2026-05 ~ **2030-04**) | 기본 커널 **`6.18 LTS`**, **GCC 15.2**, **glibc 2.43**, `systemd` 기본화, SPDX 3.0 SBOM / CVE 도구 강화 |
+
+> [!IMPORTANT]
+> **핵심 충돌**: Wrynose 기본 커널은 `6.18`이므로, 단일 **`linux-6.12-cip`**를 적용하려면 각 BSP 기본 커널 대신 **커스텀 커널 레시피(`linux-cip_6.12.bb`) + `PREFERRED_PROVIDER_virtual/kernel`**로 오버라이드해야 합니다.
+
+### 7-2. SoC별 특이사항 및 문제점
+
+| SoC (보드) | 현재 커널 (BR / Yocto) | `linux-6.12-cip` 단일화 시 이슈 | `Yocto 6.0 (Wrynose)` 전환 시 이슈 |
+| :--- | :--- | :--- | :--- |
+| **BCM2710** (`RPi 3B/3B+`) | `6.6.28-v8` / `6.6.63-v8` (`raspberrypi/linux`) | **다운스트림 드라이버/DTB 갭 (가장 큼)**<br>• 메인라인 `6.12-cip` 전환 시 Wi-Fi/BT, 일부 카메라/오버레이(`dtoverlay=disable-bt`), `rpi-firmware` 연동 재검증 필요<br>• `dt-bindings`/오버레이 이름이 `raspberrypi/linux`와 다를 수 있음 | • `meta-raspberrypi`의 `wrynose` 대응은 빠른 편<br>• `linux-raspberrypi` ↔ `linux-cip` 간 `KERNEL_IMAGETYPE`/`DTB`/`config.txt` 경로 매칭 필요<br>• **1 GB RAM**: `systemd`+최신 유저스페이스 메모리 여유 재측정 필요 |
+| **BCM2711** (`RPi 4B`, 진행 중) | 진행 중 (`raspberrypi4-64`) | • **RPi 3보다 하드웨어 민감**: `PCIe`/`VL805 USB3`, `Gigabit PHY(bcmgenet)`, `V3D/VC4`, `HDMI/4K`, `EEPROM` 연동에서 메인라인 `6.12-cip` 성숙도·전력관리 검증 필수<br>• 헤드리스(`UART`/`ETH`/`USB`)는 비교적 무난 | • `meta-raspberrypi` `wrynose` 지원 양호<br>• `linux-cip_6.12` 사용 시 `RPi 3`/`4` 공통 `arm64` defconfig/fragment로 통합 유리 |
+| **Amlogic S905** (`ODROID-C2`) | `6.12.123` / `6.6.162+git` | **전환 난이도 가장 낮음**<br>• Buildroot가 이미 `6.12.123` 빌드 완료<br>• Yocto `meta-meson` `6.6.162`를 `6.12-cip`로 올리면 BR/Yocto가 동일 메이저로 통일됨 | • `superna9999/meta-meson`의 `wrynose` 브랜치·`LAYERSERIES_COMPAT` 확인 필요 (지연 시 `meta-plat-bsp-amlogic` 직접 관리/호환 패치)<br>• `fitImage` + `U-Boot` 구문 호환 확인 |
+| **Exynos5422** (`ODROID-XU4`) | `6.12.123` / 미정 | • Buildroot는 이미 `6.12.123` 빌드 완료<br>• `32-bit armhf` + `big.LITTLE` + `USB3`/`eMMC`/열관리(`TMU`) 실기 검증 필수<br>• 구형 고정 `BL1/BL2/TZSW`와 최신 커널 호환성 주의 | • **레이어 리스크 가장 높음**: `akuster/meta-odroid`는 2025-08 아카이브(`scarthgap`/`wrynose` 없음)<br>• 자체 최소 `meta-plat-bsp-odroid` 신규 작성 필수 |
+| **Amlogic S805** (`ODROID-C1`) | `6.12.123` / 제외 권장 | • Buildroot는 `6.12.123` mainline `meson8b` 빌드 완료<br>• 구형 `S805` `BL1 + U-Boot`가 `zImage`(12M) 크기·FDT 로드 주소·부트 인자를 처리하는지 실기 확인 필요<br>• 현재 `armel`(`gnueabi`) → `armhf` 정합성 점검 필요 | • `wrynose` 공식 BSP 부재 + `1 GB RAM`<br>• **Yocto 제외(Buildroot 전용)** 유지 권장 |
+
+### 7-3. 플랫폼 공통 리스크 (5가지)
+
+1. **GCC 15.2 (`gnu23` 기본) 컴파일 에러 가능성**: `linux-6.12-cip` 자체 또는 구형 `U-Boot`/외부 패키지에서 `-std=gnu11` 보정이나 패치가 필요할 수 있음.
+2. **Buildroot ↔ Yocto 커널 소스 드리프트**: `meta-plat-common/recipes-kernel/linux/linux-cip_6.12.bb`에 공통 커널 + 보드별 `.cfg` fragment로 묶어야 양쪽 OS가 동일 소스를 사용 가능.
+3. **`sstate` 캐시 전체 무효화 및 호스트 자원**: `scarthgap` → `wrynose`는 `GCC 13.5 → 15.2`, `glibc → 2.43` 교체로 기존 `cache/sstate` 재사용 불가. `cache/sstate-scarthgap` / `cache/sstate-wrynose` 분리 필수 (`13 GiB RAM` 환경).
+4. **`RAUC` / `meta-plat-ota` 호환성**: `meta-rauc` `wrynose` 브랜치 SHA 재고정, `common/ota/rauc-kernel.fragment`의 `6.12-cip` 옵션 정합성, `systemd` 기본화 및 `SPDX 3.0` 변경점 파싱 검증(`bitbake -p`) 필요.
+5. **실기 미검증 리스크 누적**: `ODROID-C2/XU4/C1`은 실기 대기 상태이므로, 기준선 확인 전 `6.12-cip` + `Yocto 6.0`을 동시에 올리면 문제 원인 분리(부트로더 vs 커널 vs Yocto 6.0)가 어려워짐.
+
+### 7-4. 권장 전환 순서
+
+1. **실기 기준선 확보**: `ODROID-C2`(기존 빌드) 및 `RPi 3 Phase 2.5` A/B 부팅 확인
+2. **Yocto 6.0 (`wrynose`) 선행 검증 (`RPi 3/4`)**: `scarthgap` 유지 상태에서 `kas/base/wrynose.yml` + `cache/sstate-wrynose`로 병행 테스트 (GCC 15.2 / `meta-plat-common` / `meta-plat-ota` 선조치)
+3. **`linux-6.12-cip` 단일화 단계 적용**:
+   - **1순위**: `ODROID-C2` (`6.12` 기반, 가장 수월)
+   - **2순위**: `RPi 4B` / `RPi 3B+` (헤드리스 `UART`/`ETH`/`USB`/`RAUC` → 오버레이/주변장치 순)
+   - **3순위**: `ODROID-XU4` (자체 `meta-plat-bsp-odroid` 최소 레이어 결정 후 편입)
+   - **제외 유지**: `ODROID-C1` (Buildroot `6.12-cip`만 통일, Yocto 제외)
+
+### 7-5. 예상 구현 기간 (1인 + Agent, 현재 호스트 13 GiB RAM 기준)
+
+> 실측 빌드 시간 기준: Buildroot 약 23~32분/보드, Yocto 클린 약 1시간 14분(`sstate` 재빌드 ~5분).  
+> 보드 실기 연결 및 디버깅 버퍼를 포함한 추정치입니다.
+
+| 단계 | 작업 범위 | 개발/빌드 | 실기 검증·버퍼 | 소계 |
+| :--- | :--- | :---: | :---: | :---: |
+| **1단계** | **실기 기준선 확보** (`ODROID-C2`, `RPi 3 Phase 2.5` A/B 부팅 확인) | 0.5~1일 | 1~2일 | **1.5~3일** |
+| **2단계** | **Yocto 6.0 (`Wrynose`) 선행 전환** (`kas/base/wrynose.yml`, `sstate` 분리, GCC 15.2 / `meta-plat-common` / `meta-rauc` / `SPDX 3.0` 대응, `RPi 3/4` 빌드) | 2~4일 | 1~2일 | **3~6일** |
+| **3-1단계** | **`linux-6.12-cip` — `ODROID-C2`** (Buildroot/Yocto 레시피 통합 + `meta-meson` `wrynose` 호환 대응) | 1~2일 | 0.5~1일 | **1.5~3일** |
+| **3-2단계** | **`linux-6.12-cip` — `RPi 3B+` / `RPi 4B`** (`linux-cip_6.12` fragment, `config.txt`/DTB 매칭, `UART`/`ETH`/`USB`/`RAUC` 검증) | 2~3일 | 2~4일 | **4~7일** |
+| **3-3단계** | **`linux-6.12-cip` — `ODROID-XU4`** (자체 `meta-plat-bsp-odroid` 신규 작성, `armhf` `U-Boot`·`BL1/BL2/TZSW` fusing 연동, 열관리/USB3 확인) | 3~5일 | 1.5~3일 | **4.5~8일** |
+| **선택** | **`ODROID-C1` Buildroot `6.12-cip` 통일** (`armel`→`armhf` 점검 + S805 `BL1/U-Boot` fusing 연동, Yocto 제외) | 1~2일 | 1일 | **2~3일** |
+
+- **총 예상 기간 (순차 진행, `C1` 선택 포함)**:
+  - **핵심 범위 (`RPi 3/4` + `ODROID-C2` + `XU4`)**: **약 3~5주 (15~27 영업일)**
+  - **최소 빠른 경로 (`RPi 3/4` + `ODROID-C2`, `XU4` 후순위)**: **약 2~3주 (10~19 영업일)**
+  - **주요 일정 변수**: `RPi 4B` 메인라인 `6.12-cip` 주변장치(`PCIe`/`USB3`/카메라/Wi-Fi) 이슈 발생 여부, `meta-meson` `wrynose` 브랜치 지연 여부, `ODROID-XU4` 자체 BSP 레이어 작성 범위.
