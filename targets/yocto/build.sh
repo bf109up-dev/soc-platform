@@ -15,7 +15,7 @@ case "${BOARD}" in
         BUILD_DIR="${ROOT_DIR}/targets/yocto/build"
         ;;
     rpi4)
-        KAS_FILE="/workspace/targets/yocto/kas/board/rpi4-64.yml"
+        KAS_FILE="/workspace/targets/yocto/kas/base/scarthgap.yml:/workspace/targets/yocto/kas/board/rpi4-64.yml"
         MACHINE="raspberrypi4-64"
         DTBS=("bcm2711-rpi-4-b.dtb" "bcm2711-rpi-400.dtb" "bcm2711-rpi-cm4.dtb" "bcm2711-rpi-cm4s.dtb")
         BUILD_DIR="${ROOT_DIR}/targets/yocto/build-${BOARD}"

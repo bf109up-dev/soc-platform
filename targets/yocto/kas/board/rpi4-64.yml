@@ -1,7 +1,5 @@
 header:
   version: 14
-  includes:
-    - ../base/scarthgap.yml
 
 machine: raspberrypi4-64
 

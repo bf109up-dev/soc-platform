@@ -1,7 +1,7 @@
 # SoC 공용플랫폼 진행 현황판 (`progress.md`)
 
-> 최종 업데이트: 2026-12-27 12:19 KST  
-> 현재 HEAD: `e4f93ca66f` (`main`, `origin/main`과 동기화됨; Phase 2.5 구현 `755d3a3efe` + 빌드·검증 완료)  
+> 최종 업데이트: 2026-12-27 14:05 KST  
+> 현재 HEAD: `affa0105c2` (`main`, `origin/main`과 동기화됨; RPi 4B Buildroot + Yocto 빌드·검증 완료)  
 > 설계·로드맵 기준서: [implementation_plan.md](implementation_plan.md) | 아키텍처 검토: [soc_platform_review.md](soc_platform_review.md) | 통합 사전 감사: [SW_플랫폼_통합.md](SW_플랫폼_통합.md) | 마이그레이션 전략: [migration_strategy.md](migration_strategy.md)  
 > 승계 이력: `RPI 개발` 채팅(보관/Archived, Phase 0~2 기준선) · `SoC 공용플랫폼 개발 검토` 채팅(이전 후 삭제)
 
@@ -10,6 +10,7 @@
 | 보드 (SoC / 아키텍처) | RAM | Buildroot | Yocto (`scarthgap`) | `U-Boot + A/B + Recovery` | 비고 |
 | :--- | :---: | :---: | :---: | :---: | :--- |
 | **RPi 3B/3B+** (`BCM2710` / `aarch64`) | 1 GB | ✅ 실기 완료 | ✅ 실기 완료 | ✅ 빌드/검증 완료 (실기 대기) | Phase 0~2.5 기준선 (`out/ota/`) |
+| **RPi 4B** (`BCM2711` / `aarch64`) | 1~8 GB | ✅ 빌드 완료 (실기 대기) | ✅ 빌드 완료 (실기 대기) | ⏳ 예정 | BR: `p1` 16M 정렬 (`6.6.28-v8`) / Yocto: `meta-plat-common` 무수정 (`6.6.63-v8`) |
 | **ODROID-C2** (`S905` / `aarch64`) | 2 GB | ✅ 빌드 완료 (실기 대기) | ✅ 빌드 완료 (실기 대기) | ⏳ 예정 | BR: `BL1/BL2/FIP + U-Boot 2025.01` (`p1` 16M) / Yocto: `meta-meson` `fitImage` |
 | **ODROID-XU4** (`Exynos5422` / `armv7l`) | 2 GB | ✅ 빌드 완료 (실기 대기) | ⏳ 예정 | ⏳ 예정 | 32-bit `armhf` + `U-Boot 2025.01`, `p1` 16M (`BL1/BL2/TZSW` 별도 fusing) |
 | **ODROID-C1** (`S805` / `armv7l`) | 1 GB | ✅ 빌드 완료 (실기 대기) | ➖ 제외 권장 | ⏳ 예정 | mainline `meson8b` + `boot.scr`, `p1` 16M (`BL1/U-Boot` 별도 fusing) |
@@ -66,7 +67,10 @@
 - [x] `p4 (recovery)` 최소 Buildroot RO OS (`dropbear` + `dhcpcd` + `dd` + `rauc` + `u-boot-tools` + `fw-hello`, `160M`) 구성
 - [ ] 실기 SD 플래싱 후 `A→B` 업데이트, 자동 롤백, `Buildroot ↔ Yocto` 전환, `/data` 보존 검증
 
-### B. ODROID Buildroot 첫 빌드 & 실기 확장
+### B. RPi 4B & ODROID 확장 빌드 · 실기 검증
+- [x] `RPi 4B` (`BCM2711`, `aarch64`): `make buildroot BOARD=rpi4` 빌드 성공 (`out/rpi4/buildroot/sdcard.img`, 336 MiB, `Image` `6.6.28-v8` 22 MiB, `bcm2711-rpi-4-b.dtb` 55 KiB, `p1` `16 MiB` 정렬, `fw-hello` `aarch64` 확인; `42m 52s`)
+- [x] `RPi 4B` (`raspberrypi4-64`, `scarthgap`): `make yocto BOARD=rpi4` 빌드 성공 (`meta-plat-common` 수정 0줄, `out/rpi4/yocto/sdcard.img` 349.2 MiB, `Image` `6.6.63-v8` 27 MiB, `bcm2711-rpi-4-b.dtb` 55 KiB, `fw-hello cortexa72 1.0-r0` `aarch64` 확인; 4,075 태스크 `60m 54s`)
+- [ ] `RPi 4B` 실기 SD 플래싱 및 UART / Ethernet SSH / `fw-hello` 부팅 검증
 - [x] `ODROID-C2` (`S905`, `aarch64`): `make buildroot BOARD=odroid-c2` 빌드 성공 (`out/odroid-c2/buildroot/sdcard.img`, 336 MiB, `Image` 37 MiB, `BL1/BL2/FIP + U-Boot 2025.01`, `p1` `16 MiB` 정렬, `fw-hello` `aarch64` 확인)
 - [ ] `ODROID-C2` 실기 SD 플래싱 및 UART(`ttyAML0`) / SSH / `fw-hello` 부팅 검증
 - [x] `ODROID-XU4` (`Exynos5422`, `armv7l`): `make buildroot BOARD=odroid-xu4` 빌드 성공 (`out/odroid-xu4/buildroot/sdcard.img`, 336 MiB, `zImage` 8.3 MiB, `u-boot.bin` 544 KiB, `p1` `16 MiB` 정렬, `fw-hello` `armhf` 확인)
@@ -87,6 +91,7 @@
 
 ## 5. 최근 Git 커밋 이력
 
+- `affa010` `feat(ota): finalize Phase 2.5 RPi 3 A/B + Recovery + RAUC build and verification`
 - `e4f93ca` `docs: add CIP 6.12 & Yocto 6.0 review, migration/integration docs, and sync plan/progress`
 - `755d3a3` `feat(platform): add Phase 2.5 RPi 3 A/B + Recovery + RAUC and RPi 4B targets`
 - `4f6d7d0` `docs: record ODROID-C2 Yocto 2nd rebuild and sync plan/progress`
