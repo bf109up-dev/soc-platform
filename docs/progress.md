@@ -1,7 +1,7 @@
 # SoC 공용플랫폼 진행 현황판 (`progress.md`)
 
-> 최종 업데이트: 2026-12-27 14:05 KST  
-> 현재 HEAD: `affa0105c2` (`main`, `origin/main`과 동기화됨; RPi 4B Buildroot + Yocto 빌드·검증 완료)  
+> 최종 업데이트: 2026-12-27 14:06 KST  
+> 현재 HEAD: `36fe343417` (`main`; RPi 4B Buildroot + Yocto 빌드·검증 및 sstate 재빌드 확인 완료)  
 > 설계·로드맵 기준서: [implementation_plan.md](implementation_plan.md) | 아키텍처 검토: [soc_platform_review.md](soc_platform_review.md) | 통합 사전 감사: [SW_플랫폼_통합.md](SW_플랫폼_통합.md) | 마이그레이션 전략: [migration_strategy.md](migration_strategy.md)  
 > 승계 이력: `RPI 개발` 채팅(보관/Archived, Phase 0~2 기준선) · `SoC 공용플랫폼 개발 검토` 채팅(이전 후 삭제)
 
@@ -69,7 +69,7 @@
 
 ### B. RPi 4B & ODROID 확장 빌드 · 실기 검증
 - [x] `RPi 4B` (`BCM2711`, `aarch64`): `make buildroot BOARD=rpi4` 빌드 성공 (`out/rpi4/buildroot/sdcard.img`, 336 MiB, `Image` `6.6.28-v8` 22 MiB, `bcm2711-rpi-4-b.dtb` 55 KiB, `p1` `16 MiB` 정렬, `fw-hello` `aarch64` 확인; `42m 52s`)
-- [x] `RPi 4B` (`raspberrypi4-64`, `scarthgap`): `make yocto BOARD=rpi4` 빌드 성공 (`meta-plat-common` 수정 0줄, `out/rpi4/yocto/sdcard.img` 349.2 MiB, `Image` `6.6.63-v8` 27 MiB, `bcm2711-rpi-4-b.dtb` 55 KiB, `fw-hello cortexa72 1.0-r0` `aarch64` 확인; 4,075 태스크 `60m 54s`)
+- [x] `RPi 4B` (`raspberrypi4-64`, `scarthgap`): `make yocto BOARD=rpi4` 빌드 성공 (`meta-plat-common` 수정 0줄, `out/rpi4/yocto/sdcard.img` 349.2 MiB, `Image` `6.6.63-v8` 27 MiB, `bcm2711-rpi-4-b.dtb` 55 KiB, `fw-hello cortexa72 1.0-r0` `aarch64` 확인; 1차 4,075 태스크 `60m 54s`, 2차 `sstate` 100% 재빌드 `0m 11s`)
 - [ ] `RPi 4B` 실기 SD 플래싱 및 UART / Ethernet SSH / `fw-hello` 부팅 검증
 - [x] `ODROID-C2` (`S905`, `aarch64`): `make buildroot BOARD=odroid-c2` 빌드 성공 (`out/odroid-c2/buildroot/sdcard.img`, 336 MiB, `Image` 37 MiB, `BL1/BL2/FIP + U-Boot 2025.01`, `p1` `16 MiB` 정렬, `fw-hello` `aarch64` 확인)
 - [ ] `ODROID-C2` 실기 SD 플래싱 및 UART(`ttyAML0`) / SSH / `fw-hello` 부팅 검증
@@ -91,6 +91,7 @@
 
 ## 5. 최근 Git 커밋 이력
 
+- `36fe343` `feat(rpi4): complete RPi 4B Buildroot + Yocto (scarthgap) builds and docs`
 - `affa010` `feat(ota): finalize Phase 2.5 RPi 3 A/B + Recovery + RAUC build and verification`
 - `e4f93ca` `docs: add CIP 6.12 & Yocto 6.0 review, migration/integration docs, and sync plan/progress`
 - `755d3a3` `feat(platform): add Phase 2.5 RPi 3 A/B + Recovery + RAUC and RPi 4B targets`
