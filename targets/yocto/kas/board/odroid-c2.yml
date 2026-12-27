@@ -1,0 +1,18 @@
+header:
+  version: 14
+
+machine: hardkernel-odroidc2
+
+repos:
+  meta-plat-bsp-amlogic:
+    path: meta-plat-bsp-amlogic
+
+  meta-meson:
+    url: https://github.com/superna9999/meta-meson.git
+    branch: scarthgap
+    commit: 524ab0409b54ebed5d113d4251a9561d7798cb45
+    path: repos/meta-meson
+
+local_conf_header:
+  board_odroid_c2: |
+    IMAGE_FSTYPES = "wic.bz2 wic"

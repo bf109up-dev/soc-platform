@@ -15,8 +15,10 @@ case "${BOARD}" in
         BUILD_DIR="${ROOT_DIR}/targets/yocto/build"
         ;;
     odroid-c2)
-        echo "[ERROR] Yocto kas config for odroid-c2 is not yet enabled (add meta-meson/meta-odroid + kas/board/odroid-c2.yml)."
-        exit 1
+        KAS_FILE="/workspace/targets/yocto/kas/base/scarthgap.yml:/workspace/targets/yocto/kas/board/odroid-c2.yml"
+        MACHINE="hardkernel-odroidc2"
+        DTBS=("meson-gxbb-odroidc2.dtb")
+        BUILD_DIR="${ROOT_DIR}/targets/yocto/build-odroid-c2"
         ;;
     odroid-xu4)
         echo "[ERROR] Yocto kas config for odroid-xu4 is not yet enabled (add meta-odroid + kas/board/odroid-xu4.yml)."
@@ -60,7 +62,13 @@ else
     echo "[WARN] Uncompressed .wic image not found in ${DEPLOY_DIR}"
 fi
 
-cp -f "${DEPLOY_DIR}/Image" "${OUT_DIR}/Image"
+if [[ -f "${DEPLOY_DIR}/Image" ]]; then
+    cp -f "${DEPLOY_DIR}/Image" "${OUT_DIR}/Image"
+elif [[ -f "${DEPLOY_DIR}/fitImage" ]]; then
+    cp -f "${DEPLOY_DIR}/fitImage" "${OUT_DIR}/fitImage"
+else
+    echo "[WARN] Kernel image (Image/fitImage) not found in ${DEPLOY_DIR}"
+fi
 for dtb in "${DTBS[@]}"; do
     if [[ -f "${DEPLOY_DIR}/${dtb}" ]]; then
         cp -f "${DEPLOY_DIR}/${dtb}" "${OUT_DIR}/${dtb}"
