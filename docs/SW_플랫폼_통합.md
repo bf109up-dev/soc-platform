@@ -9,7 +9,7 @@
 
 ## 0. 저장소 현황 및 점검 범위
 
-- **`git status` 기준**: `main...origin/main` 위에 Phase 2.5 미커밋 작업분(`common/ota/`, `scripts/build-ota-image.sh`, `rpi3_{ab,recovery}_defconfig`, `rpi4_fw_defconfig`, `targets/yocto/kas/board/{rpi3-64-ota,rpi4-64}.yml`, `targets/yocto/kas/features/ota-rauc.yml`, `targets/yocto/meta-plat-ota/`, `targets/yocto/meta-plat-bsp-rpi/recipes-*`)이 공존합니다.
+- **감사 시점 스냅샷 (`2026-12-27`)**: 당시 미커밋 상태였던 Phase 2.5 및 RPi 4 작업분(`common/ota/`, `scripts/build-ota-image.sh`, `rpi3_{ab,recovery}_defconfig`, `rpi4_fw_defconfig`, `targets/yocto/kas/board/{rpi3-64-ota,rpi4-64}.yml`, `targets/yocto/kas/features/ota-rauc.yml`, `targets/yocto/meta-plat-ota/`, `targets/yocto/meta-plat-bsp-rpi/recipes-*`)은 이후 `755d3a3efe` ~ `7f9a8cbd47`에 걸쳐 `origin/main`에 커밋 완료되었습니다.
 - **점검 대상**:
   - **Buildroot** (`upstream/buildroot` `2025.02.x`, 커널 기본 `6.12.123`, GCC 기본 `13.4.0` / 최대 `14.4.0`):
     - `targets/buildroot/external/configs/*` (7종)
@@ -89,7 +89,7 @@
    - **`fw-hello`**: [CMakeLists.txt](../common/apps/fw-hello/CMakeLists.txt#L4)에 `CMAKE_C_STANDARD 11` 명시, [main.c](../common/apps/fw-hello/main.c#L1)에 `_POSIX_C_SOURCE 200809L` 사용 → GCC 15.2 / glibc 2.43 영향 거의 없음.
    - **커널 / U-Boot / 외부 패키지**: 구형 U-Boot나 `meta-meson`의 `acs_tool.py` 등은 GCC 15 `gnu23` 또는 호스트 Python 3.12+에서 빌드 실패 가능 → 필요 시 `-std=gnu11` 보정.
    - **`systemd` 기본화**: Wrynose에서 SysVinit 호환 레이어 제거됨. RPi 3 `1 GB RAM` 환경의 `systemd` + `glibc 2.43` 메모리 점유량 재측정 필요 (`scarthgap` 기준 `955 MiB / 840 MiB free`).
-   - **`SPDX 3.0` / `sbom-cve-check`**: SPDX 2.2 및 기존 `cve-check` 제거. [plat-fw-bundle.bb](../targets/yocto/meta-plat-ota/recipes-core/bundles/plat-fw-bundle.bb#L16-L18)의 `/workspace/common/ota/keys/dev/...` 하드코딩 경로 및 SPDX 3.0 생성 시 빌드 시간/디스크 사용량 점검 필요.
+   - **`SPDX 3.0` / `sbom-cve-check`**: SPDX 2.2 및 기존 `cve-check` 제거. SPDX 3.0 생성 시 빌드 시간/디스크 사용량 점검 필요 *(참고: [plat-fw-bundle.bb](../targets/yocto/meta-plat-ota/recipes-core/bundles/plat-fw-bundle.bb)의 `/workspace/...` 하드코딩 경로는 `7f9a8cbd47`에서 `${THISDIR}` 상대경로로 이미 해소됨)*.
    - **캐시 분리**: `scarthgap` `cache/sstate` 재사용 불가 → `/workspace/cache/sstate-scarthgap` / `sstate-wrynose` 분리 필수 (`13 GiB RAM` 호스트 보호).
    - **Docker 이미지**: [yocto.Dockerfile](../docker/yocto.Dockerfile#L1-L36) (`ubuntu:22.04` + 버전 미고정 `kas`) → Wrynose 공식 지원 호스트(`Ubuntu 24.04/26.04`) 및 최신 `kas` 호환성 점검 필요.
 

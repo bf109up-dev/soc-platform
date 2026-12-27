@@ -1,50 +1,60 @@
-# Raspberry Pi 3 Multi-Target Firmware Project
+# SoC Platform Multi-Target Firmware Project (`soc-platform`)
 
-Raspberry Pi 3B / 3B+ (64-bit `aarch64`, headless)용 멀티 타겟 펌웨어 프로젝트입니다.
-우선 **Buildroot**와 **Yocto (`scarthgap`)** 두 가지 타겟을 구축하고, 추후 **Ubuntu**와 **Android**로 확장할 수 있도록 설계되어 있습니다.
+다중 보드(**Raspberry Pi 3B/3B+, RPi 4B, ODROID-C2, ODROID-XU4, ODROID-C1**)와 다중 OS(**Buildroot `2025.02.x`**, **Yocto `scarthgap`**, 향후 **Ubuntu / Android**)를 단일 저장소에서 빌드·검증하는 공용 임베디드 펌웨어 플랫폼입니다.
 
-상세 아키텍처와 요구사항은 [docs/implementation_plan.md](docs/implementation_plan.md), 원격 디버그 환경(`T14 → T440s → RPi`) 및 `A/B + Recovery` 구성은 [docs/remote_debug_environment.md](docs/remote_debug_environment.md)를 참고하세요.
+## 주요 문서
+
+- [docs/progress.md](docs/progress.md) — 보드 × OS × 기능 진행 현황판 및 체크리스트
+- [docs/implementation_plan.md](docs/implementation_plan.md) — 아키텍처, 파티션/OTA 구조, 단계별 로드맵
+- [docs/build_log.md](docs/build_log.md) — 보드/타겟별 빌드 소요 시간 및 트러블슈팅 로그
+- [docs/U-Boot_AB_Recovery_RAUC_빌드.md](docs/U-Boot_AB_Recovery_RAUC_%EB%B9%8C%EB%93%9C.md) — Phase 2.5 `U-Boot + A/B + Recovery + RAUC` 구현 및 검증 정리
+- [docs/soc_platform_review.md](docs/soc_platform_review.md) — 다중 SoC/OS 확장 아키텍처 및 `linux-6.12-cip` / Yocto 6.0 (`Wrynose`) 검토
+- [docs/SW_플랫폼_통합.md](docs/SW_%ED%94%8C%EB%9E%AB%ED%8F%BC_%ED%86%B5%ED%95%A9.md) / [docs/migration_strategy.md](docs/migration_strategy.md) — `6.12-cip` + `Wrynose` 사전 감사 및 단계별 전환·테스트 전략
+- [docs/remote_debug_environment.md](docs/remote_debug_environment.md) — 원격 디버그(`T14 → T440s → 보드 + 스마트 플러그`) 및 Edge AI 구성
 
 ## 디렉토리 구조
 
-- `common/`: OS 독립적 공통 자산 (`apps/fw-hello`, `dts/`, `configs/`, `rootfs-common/`)
-- `targets/buildroot/`: `BR2_EXTERNAL` 기반 Buildroot 타겟
-- `targets/yocto/`: `kas` + `meta-rpi-fw` 기반 Yocto 타겟
+- `common/`: OS·SoC 독립 공통 자산 (`apps/fw-hello`, `ota/`, `dts/`, `rootfs-common/`)
+- `targets/buildroot/`: `BR2_EXTERNAL` 기반 Buildroot 타겟 (`rpi3`, `rpi4`, `odroid-c2`, `odroid-xu4`, `odroid-c1`, `rpi3-ab`, `rpi3-recovery`)
+- `targets/yocto/`: `kas` + `meta-plat-common` / `meta-plat-bsp-rpi` / `meta-plat-bsp-amlogic` / `meta-plat-ota`
 - `targets/ubuntu/`: (확장 예정) Ubuntu Base 타겟
-- `targets/android/`: (확장 예정) AOSP/`raspberry-vanilla` 타겟
-- `docker/`: 타겟별 재현 가능한 Docker 빌드 환경
-- `scripts/`: `check-host.sh`, `flash.sh`, `qemu.sh`, `serial.sh`
+- `targets/android/`: (확장 예정) AOSP 타겟
+- `docker/`: 타겟별 재현 가능한 Docker 빌드 환경 (`buildroot.Dockerfile`, `yocto.Dockerfile`)
+- `scripts/`: `check-host.sh`, `flash.sh`, `qemu.sh`, `serial.sh`, `log-build.sh`, `build-ota-image.sh`
 - `cache/`: (`.gitignore`) 공유 다운로드/빌드 캐시 (`dl/`, `sstate/`, `ccache/`)
-- `out/`: (`.gitignore`) 최종 산출물 (`buildroot/`, `yocto/`)
+- `out/`: (`.gitignore`) 최종 산출물 (`out/<board>/<os>/`, `out/ota/`, `out/logs/`, `out/build-history.tsv`)
 
 ## 빠른 시작
+
+지원 `BOARD`: `rpi3` *(기본값)*, `rpi4`, `odroid-c2`, `odroid-xu4`, `odroid-c1`
 
 ```bash
 # 1. 호스트 환경 점검
 make check-host
 
-# 2. Buildroot 빌드 (Docker 기반)
-make buildroot
+# 2. Buildroot / Yocto 빌드 (Docker 기반, BOARD 지정 가능)
+make buildroot BOARD=rpi3
+make yocto BOARD=rpi3
+make buildroot BOARD=odroid-c2
+make yocto BOARD=rpi4
 
 # 3. QEMU (raspi3b) 사전 부팅 테스트
 make qemu-buildroot
-
-# 4. Yocto 빌드 (Docker + kas 기반)
-make yocto
-
-# 5. Yocto QEMU 테스트
 make qemu-yocto
 
-# 6. SD 카드 플래싱 (디바이스 경로 확인 필수!)
-make flash TARGET_IMG=out/buildroot/sdcard.img DEVICE=/dev/sdX
+# 4. Phase 2.5 RPi 3 A/B + Recovery + RAUC 통합 이미지 빌드 -> out/ota/
+make ota
+# (개별 단계: make ota-buildroot-ab / ota-recovery / ota-yocto / ota-image)
 
-# 7. UART 시리얼 콘솔 접속 (115200 8N1)
+# 5. SD 카드 플래싱 (디바이스 경로 확인 필수!)
+make flash TARGET_IMG=out/rpi3/buildroot/sdcard.img DEVICE=/dev/sdX
+
+# 6. UART 시리얼 콘솔 접속 (115200 8N1)
 make serial SERIAL_PORT=/dev/ttyUSB0
 ```
 
 ## 기본 로그인 / 네트워크
 
-- **아키텍처**: `aarch64` (RPi 3B / 3B+ 공용)
-- **콘솔**: UART 시리얼 (`115200 8N1`, `ttyAMA0`/`ttyS0`) + SSH
+- **콘솔**: UART 시리얼 (`115200 8N1` — RPi: `serial0`/`ttyAMA0`, C2/C1: `ttyAML0`, XU4: `ttySAC2`) + SSH (`dropbear`)
 - **네트워크**: 유선 Ethernet (`eth0`, DHCP)
-- **샘플 앱**: 부팅 후 `fw-hello` 명령으로 OS/커널/메모리 정보 확인
+- **샘플 앱**: 부팅 후 `fw-hello` 명령으로 OS/커널/부트 슬롯/메모리 정보 확인

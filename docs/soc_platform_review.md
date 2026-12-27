@@ -20,17 +20,18 @@
 
 ## 1. 현재 워크스페이스 구조 진단
 
-현재 저장소에서 다중 SoC/OS 확장 시 **가장 먼저 충돌할 결합 지점(Coupling)**을 실측 기준으로 정리했습니다.
+> [!NOTE]
+> 아래 표는 **초기 RPi 3 단일 보드 저장소 시절의 진단 스냅샷**입니다. `common/configs/` 이동, `meta-rpi-fw` → `meta-plat-common`+`meta-plat-bsp-rpi` 분리, `kas` SHA 고정, `BOARD` 축 분리, `dropbear` 패치 영구화 등 핵심 항목은 Phase A 리팩터링(`49435f11`, `a2662b03`)에서 해소되었습니다.
 
-| 영역 | 현재 상태 (확인 위치) | 다중 SoC / OS 확장 시 문제 |
+| 영역 | 초기 진단 상태 (리팩터링 전 경로) | 다중 SoC / OS 확장 시 문제 |
 | :--- | :--- | :--- |
-| **`common/`에 보드 종속 자산 혼재** | [config.txt](../common/configs/config.txt#L1-L17) (`dtoverlay=disable-bt`, `core_freq=250`, `gpu_mem=64`), [cmdline.txt](../common/configs/cmdline.txt#L1) (`serial0`, `/dev/mmcblk0p2`) | RPi 3 전용 옵션과 고정 파티션 번호가 `common/`에 있어 i.MX/Rockchip/Qualcomm·A/B 구성에서 재사용 불가 |
-| **Yocto 단일 레이어 결합** | [layer.conf](../targets/yocto/meta-rpi-fw/conf/layer.conf#L12) (`LAYERDEPENDS_rpi-fw = "core raspberrypi"`), [rpi-fw.conf](../targets/yocto/meta-rpi-fw/conf/distro/rpi-fw.conf#L4) | 공통 distro·이미지·앱 레시피가 `meta-raspberrypi`에 직접 의존하여 `meta-freescale`/`meta-rockchip`/`meta-qcom` 추가 불가 |
-| **설정 드리프트 (Drift)** | [rpi3-64.yml](../targets/yocto/kas/rpi3-64.yml#L39) (`GPU_MEM = "16"`) vs [config.txt](../common/configs/config.txt#L17) (`gpu_mem=64`) | 동일 보드인데 OS 간 하드웨어 파라미터 단일 진실 공급원(SSoT)이 없어 값이 이미 어긋남 |
-| **공통 앱 결합/레시피 방식** | [main.c](../common/apps/fw-hello/main.c#L52) (`RPi 3 Multi-Target FW`), [fw-hello.bb](../targets/yocto/meta-rpi-fw/recipes-apps/fw-hello/fw-hello.bb#L8-L12) (파일 개별 나열), [fw-hello.mk](../targets/buildroot/external/package/fw-hello/fw-hello.mk#L8-L9) (상대경로 `local`) | 앱 규모가 커지면 레시피 유지보수 불가; 보드/플랫폼 정보·Android 속성 추상화 부재 |
-| **빌드·출력 1차원 구조** | [Makefile](../Makefile#L1-L58), [build.sh](../targets/buildroot/build.sh#L29-L30) (`rpi3_fw_defconfig`, `-j8`), `out/<os>/` | 2개 이상 보드 빌드 시 산출물 덮어쓰기 발생; `profile(dev/prod/recovery)` 축 부재 |
-| **테스트·플래싱 스크립트** | [qemu.sh](../scripts/qemu.sh#L40-L50) (`raspi3b`, `ttyAMA1`, `0x3f201000`), [flash.sh](../scripts/flash.sh#L45-L51) (`dd`/`bmaptool` 전용) | `uuu`(i.MX), `rkdeveloptool`(Rockchip), `fastboot`/`qdl`(Qualcomm) 등 벤더 전송 계층 수용 불가 |
-| **재현성 및 보안 위생** | [rpi3-64.yml](../targets/yocto/kas/rpi3-64.yml#L15-L33) (`branch: scarthgap`), [build.sh](../targets/buildroot/build.sh#L5-L11) (`2025.02.x`, `:latest`), [yocto.Dockerfile](../docker/yocto.Dockerfile#L36) (`kas` 버전 미고정), [rpi3_fw_defconfig](../targets/buildroot/external/configs/rpi3_fw_defconfig#L12) (`root/rpi`), [post-build.sh](../targets/buildroot/external/board/rpi3/post-build.sh#L20) (`PermitRootLogin yes`), [rpi3-64.yml](../targets/yocto/kas/rpi3-64.yml#L54) (`debug-tweaks`) | 클린 빌드 비재현성; 개발용 계정이 운영(`prod`) 이미지로 유입될 위험 |
+| **`common/`에 보드 종속 자산 혼재** | `common/configs/config.txt` (`dtoverlay=disable-bt`, `core_freq=250`, `gpu_mem=64`), `common/configs/cmdline.txt` (`serial0`, `/dev/mmcblk0p2`) *(이동 완료)* | RPi 3 전용 옵션과 고정 파티션 번호가 `common/`에 있어 i.MX/Rockchip/Qualcomm·A/B 구성에서 재사용 불가 |
+| **Yocto 단일 레이어 결합** | `targets/yocto/meta-rpi-fw/conf/layer.conf` (`LAYERDEPENDS_rpi-fw = "core raspberrypi"`), `targets/yocto/meta-rpi-fw/conf/distro/rpi-fw.conf` *(분리 완료)* | 공통 distro·이미지·앱 레시피가 `meta-raspberrypi`에 직접 의존하여 `meta-freescale`/`meta-rockchip`/`meta-qcom` 추가 불가 |
+| **설정 드리프트 (Drift)** | `targets/yocto/kas/rpi3-64.yml` (`GPU_MEM = "16"`) vs `common/configs/config.txt` (`gpu_mem=64`) *(구 경로)* | 동일 보드인데 OS 간 하드웨어 파라미터 단일 진실 공급원(SSoT)이 없어 값이 이미 어긋남 |
+| **공통 앱 결합/레시피 방식** | [main.c](../common/apps/fw-hello/main.c) (구 `"RPi 3 Multi-Target FW"` 제거 완료), `targets/yocto/meta-rpi-fw/recipes-apps/fw-hello/fw-hello.bb`, [fw-hello.mk](../targets/buildroot/external/package/fw-hello/fw-hello.mk) | 앱 규모가 커지면 레시피 유지보수 불가; 보드/플랫폼 정보·Android 속성 추상화 부재 |
+| **빌드·출력 1차원 구조** | [Makefile](../Makefile), [build.sh](../targets/buildroot/build.sh) (`rpi3_fw_defconfig`, `-j8`), 구 `out/<os>/` *(현재 `BOARD` 축 도입)* | 2개 이상 보드 빌드 시 산출물 덮어쓰기 발생; `profile(dev/prod/recovery)` 축 부재 |
+| **테스트·플래싱 스크립트** | [qemu.sh](../scripts/qemu.sh) (`raspi3b`, `ttyAMA1`, `0x3f201000`), [flash.sh](../scripts/flash.sh) (`dd`/`bmaptool` 전용) | `uuu`(i.MX), `rkdeveloptool`(Rockchip), `fastboot`/`qdl`(Qualcomm) 등 벤더 전송 계층 수용 불가 |
+| **재현성 및 보안 위생** | 구 `targets/yocto/kas/rpi3-64.yml` (`branch: scarthgap` → SHA 고정 완료, `debug-tweaks`), [build.sh](../targets/buildroot/build.sh) (`2025.02.x`, `:latest`), [yocto.Dockerfile](../docker/yocto.Dockerfile) (`kas` 버전 미고정), [rpi3_fw_defconfig](../targets/buildroot/external/configs/rpi3_fw_defconfig) (`root/rpi`), [post-build.sh](../targets/buildroot/external/board/rpi3/post-build.sh) (`PermitRootLogin yes`) | 클린 빌드 비재현성; 개발용 계정이 운영(`prod`) 이미지로 유입될 위험 |
 
 ---
 
@@ -319,9 +320,9 @@ flowchart LR
 
 ## 7. 단일 CIP 커널(`6.12-cip`) 및 Yocto 6.0 (`Wrynose`) 전환 검토
 
-> 추가 검토일: 2026-12-27  
+> 추가 검토일: 2026-12-27 (동기화: 2026-12-28)  
 > 상세 사전 감사: [SW_플랫폼_통합.md](SW_플랫폼_통합.md) | 전환·자동화 테스트 전략: [migration_strategy.md](migration_strategy.md)  
-> 대상 보드: `RPi 3B/3B+`, `RPi 4B`(진행 중), `ODROID-C2`, `ODROID-XU4`, `ODROID-C1`
+> 대상 보드: `RPi 3B/3B+`, `RPi 4B`, `ODROID-C2`, `ODROID-XU4`, `ODROID-C1`
 
 ### 7-1. 기준 버전 및 구조적 충돌 지점
 
@@ -338,7 +339,7 @@ flowchart LR
 | SoC (보드) | 현재 커널 (BR / Yocto) | `linux-6.12-cip` 단일화 시 이슈 | `Yocto 6.0 (Wrynose)` 전환 시 이슈 |
 | :--- | :--- | :--- | :--- |
 | **BCM2710** (`RPi 3B/3B+`) | `6.6.28-v8` / `6.6.63-v8` (`raspberrypi/linux`) | **다운스트림 드라이버/DTB 갭 (가장 큼)**<br>• 메인라인 `6.12-cip` 전환 시 Wi-Fi/BT, 일부 카메라/오버레이(`dtoverlay=disable-bt`), `rpi-firmware` 연동 재검증 필요<br>• `dt-bindings`/오버레이 이름이 `raspberrypi/linux`와 다를 수 있음 | • `meta-raspberrypi`의 `wrynose` 대응은 빠른 편<br>• `linux-raspberrypi` ↔ `linux-cip` 간 `KERNEL_IMAGETYPE`/`DTB`/`config.txt` 경로 매칭 필요<br>• **1 GB RAM**: `systemd`+최신 유저스페이스 메모리 여유 재측정 필요 |
-| **BCM2711** (`RPi 4B`, 진행 중) | 진행 중 (`raspberrypi4-64`) | • **RPi 3보다 하드웨어 민감**: `PCIe`/`VL805 USB3`, `Gigabit PHY(bcmgenet)`, `V3D/VC4`, `HDMI/4K`, `EEPROM` 연동에서 메인라인 `6.12-cip` 성숙도·전력관리 검증 필수<br>• 헤드리스(`UART`/`ETH`/`USB`)는 비교적 무난 | • `meta-raspberrypi` `wrynose` 지원 양호<br>• `linux-cip_6.12` 사용 시 `RPi 3`/`4` 공통 `arm64` defconfig/fragment로 통합 유리 |
+| **BCM2711** (`RPi 4B`) | `6.6.28-v8` / `6.6.63-v8` (`raspberrypi4-64`, 빌드 완료) | • **RPi 3보다 하드웨어 민감**: `PCIe`/`VL805 USB3`, `Gigabit PHY(bcmgenet)`, `V3D/VC4`, `HDMI/4K`, `EEPROM` 연동에서 메인라인 `6.12-cip` 성숙도·전력관리 검증 필수<br>• 헤드리스(`UART`/`ETH`/`USB`)는 비교적 무난 | • `meta-raspberrypi` `wrynose` 지원 양호<br>• `linux-cip_6.12` 사용 시 `RPi 3`/`4` 공통 `arm64` defconfig/fragment로 통합 유리 |
 | **Amlogic S905** (`ODROID-C2`) | `6.12.123` / `6.6.162+git` | **전환 난이도 가장 낮음**<br>• Buildroot가 이미 `6.12.123` 빌드 완료<br>• Yocto `meta-meson` `6.6.162`를 `6.12-cip`로 올리면 BR/Yocto가 동일 메이저로 통일됨 | • `superna9999/meta-meson`의 `wrynose` 브랜치·`LAYERSERIES_COMPAT` 확인 필요 (지연 시 `meta-plat-bsp-amlogic` 직접 관리/호환 패치)<br>• `fitImage` + `U-Boot` 구문 호환 확인 |
 | **Exynos5422** (`ODROID-XU4`) | `6.12.123` / 미정 | • Buildroot는 이미 `6.12.123` 빌드 완료<br>• `32-bit armhf` + `big.LITTLE` + `USB3`/`eMMC`/열관리(`TMU`) 실기 검증 필수<br>• 구형 고정 `BL1/BL2/TZSW`와 최신 커널 호환성 주의 | • **레이어 리스크 가장 높음**: `akuster/meta-odroid`는 2025-08 아카이브(`scarthgap`/`wrynose` 없음)<br>• 자체 최소 `meta-plat-bsp-odroid` 신규 작성 필수 |
 | **Amlogic S805** (`ODROID-C1`) | `6.12.123` / 제외 권장 | • Buildroot는 `6.12.123` mainline `meson8b` 빌드 완료<br>• 구형 `S805` `BL1 + U-Boot`가 `zImage`(12M) 크기·FDT 로드 주소·부트 인자를 처리하는지 실기 확인 필요<br>• 현재 `armel`(`gnueabi`) → `armhf` 정합성 점검 필요 | • `wrynose` 공식 BSP 부재 + `1 GB RAM`<br>• **Yocto 제외(Buildroot 전용)** 유지 권장 |

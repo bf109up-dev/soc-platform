@@ -1,8 +1,8 @@
 # SoC 공용플랫폼 진행 현황판 (`progress.md`)
 
-> 최종 업데이트: 2026-12-27 14:06 KST  
-> 현재 HEAD: `36fe343417` (`main`; RPi 4B Buildroot + Yocto 빌드·검증 및 sstate 재빌드 확인 완료)  
-> 설계·로드맵 기준서: [implementation_plan.md](implementation_plan.md) | 아키텍처 검토: [soc_platform_review.md](soc_platform_review.md) | 통합 사전 감사: [SW_플랫폼_통합.md](SW_플랫폼_통합.md) | 마이그레이션 전략: [migration_strategy.md](migration_strategy.md)  
+> 최종 업데이트: 2026-12-28 07:03 KST  
+> 현재 HEAD: `7f9a8cbd47` (`main`; Phase 2.5 실기 전 부트·`fw_env.config`·롤백 수정 및 증분 재빌드 검증 완료)  
+> 설계·로드맵 기준서: [implementation_plan.md](implementation_plan.md) | 아키텍처 검토: [soc_platform_review.md](soc_platform_review.md) | Phase 2.5 OTA 정리: [U-Boot_AB_Recovery_RAUC_빌드.md](U-Boot_AB_Recovery_RAUC_%EB%B9%8C%EB%93%9C.md) | 통합 사전 감사: [SW_플랫폼_통합.md](SW_%ED%94%8C%EB%9E%AB%ED%8F%BC_%ED%86%B5%ED%95%A9.md) | 마이그레이션 전략: [migration_strategy.md](migration_strategy.md)  
 > 승계 이력: `RPI 개발` 채팅(보관/Archived, Phase 0~2 기준선) · `SoC 공용플랫폼 개발 검토` 채팅(이전 후 삭제)
 
 ## 1. 보드 × OS × 기능 매트릭스
@@ -41,7 +41,7 @@
 
 - **Phase 0~2 (RPi 3 기준선)**: Docker 빌드 환경, `common/apps/fw-hello`, Buildroot `2025.02.x` & Yocto `scarthgap` 빌드, QEMU(`raspi3b`) 및 실기 UART 부팅 검증 완료
 - **기술 부채 정리**:
-  - `dropbear 2026.95` `scp_cleantext` 패치 영구화 (`targets/buildroot/external/patches/dropbear/0001-scp-rename-cleantext.patch`)
+  - `dropbear 2026.95` `scp_cleantext` 패치 영구화 (`targets/buildroot/external/patches/dropbear/0002-scp-rename-cleantext.patch`)
   - Yocto `kas` 커밋 SHA 고정 (`poky`, `meta-openembedded`, `meta-raspberrypi`)
   - Yocto QEMU용 `SERIAL_CONSOLES:append = " 115200;ttyAMA1"` 반영
   - 로그 경로 통일 (`out/buildroot.log`, `out/yocto.log` → `out/logs/`)
@@ -91,6 +91,10 @@
 
 ## 5. 최근 Git 커밋 이력
 
+- `7f9a8cb` `fix(ota): resolve RPi 3 A/B boot, fw_env.config, and rollback issues`
+- `3c15bd3` `docs: add Phase 2.5 U-Boot A/B + Recovery + RAUC build summary`
+- `c8caf74` `docs: cross-link SW_플랫폼_통합.md and migration_strategy.md in plan and review`
+- `7fe97a0` `docs: record RPi 4B Yocto sstate rebuild and sync progress`
 - `36fe343` `feat(rpi4): complete RPi 4B Buildroot + Yocto (scarthgap) builds and docs`
 - `affa010` `feat(ota): finalize Phase 2.5 RPi 3 A/B + Recovery + RAUC build and verification`
 - `e4f93ca` `docs: add CIP 6.12 & Yocto 6.0 review, migration/integration docs, and sync plan/progress`

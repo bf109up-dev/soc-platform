@@ -29,20 +29,23 @@
 ├── README.md                   # 프로젝트 가이드 및 보드 연결 방법
 ├── common/                     # OS·SoC 독립적 공통 펌웨어 자산
 │   ├── apps/                   # 커스텀 앱/데몬 소스 (CMake/Meson → 모든 타겟 재사용)
-│   │   └── fw-hello/           # 파이프라인 검증용 샘플 C/C++ 데몬 (SoC/OS 독립)
+│   │   └── fw-hello/           # 파이프라인 검증용 샘플 C/C++ 데몬 (SoC/OS 독립, rauc.slot 출력)
+│   ├── ota/                    # Phase 2.5 공용 OTA 자산 (boot.cmd, RAUC 설정/fragment, genimage)
 │   ├── platform-api/           # (확장) libplatinfo, plat-bootctl 공통 계약 인터페이스
 │   └── rootfs-common/          # 공통 스크립트, systemd/init 설정 등
 ├── targets/                    # OS별 빌드 시스템 (서로 독립적)
-│   ├── buildroot/              # [Phase 1] BR2_EXTERNAL 구조 (C2/XU4/C1 우선 확장)
+│   ├── buildroot/              # [Phase 1] BR2_EXTERNAL 구조 (RPi 3/4, C2/XU4/C1, A/B, Recovery)
 │   │   ├── external/           # external.desc, Config.in, external.mk
-│   │   │   ├── board/<board>/  # rpi3, odroid-c2, odroid-xu4, odroid-c1 (genimage, post-build, boot)
-│   │   │   ├── configs/        # <board>_fw_defconfig (추후 fragment 조합으로 전환)
+│   │   │   ├── board/<board>/  # rpi3, rpi4, odroid-c2, odroid-xu4, odroid-c1 (genimage, post-build, boot)
+│   │   │   ├── configs/        # <board>_fw_defconfig, rpi3_{ab,recovery}_defconfig
 │   │   │   └── package/        # common/apps 연동 Buildroot 패키지
 │   │   └── build.sh
 │   ├── yocto/                  # [Phase 2] kas + 커스텀 메타 레이어 구조
-│   │   ├── kas/                # base/scarthgap.yml + board/<board>.yml
+│   │   ├── kas/                # base/scarthgap.yml + board/<board>.yml + features/ota-rauc.yml
 │   │   ├── meta-plat-common/   # 공통 distro, 이미지, 앱 레시피 (벤더 BSP 의존성 0)
-│   │   └── meta-plat-bsp-rpi/  # RPi 전용 얇은 BSP 글루 레이어
+│   │   ├── meta-plat-ota/      # 공용 RAUC 설정·번들 레이어 (벤더 BSP 의존성 0)
+│   │   ├── meta-plat-bsp-rpi/  # RPi 전용 얇은 BSP 글루 레이어
+│   │   └── meta-plat-bsp-amlogic/ # Amlogic(ODROID-C2) 얇은 BSP 글루 레이어
 │   ├── ubuntu/                 # [Phase 3 확장] mmdebstrap/debootstrap + 보드 커널 + genimage
 │   └── android/                # [Phase 4 확장] AOSP / 벤더 매니페스트 (storage_profile 별도 분리)
 ├── docker/                     # 타겟별 재현 가능한 빌드 환경 Dockerfile

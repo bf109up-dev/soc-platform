@@ -56,6 +56,20 @@
 
 ---
 
+## 2-1. [RPi 3] Phase 2.5 OTA (`U-Boot + A/B + Recovery + RAUC`)
+
+| 타겟 | 회차 | 시작 ~ 종료 (KST) | 소요 시간 | 결과 | 비고 |
+| --- | --- | --- | --- | --- | --- |
+| `rpi3-ab-buildroot` | 1차 | `2026-12-27 10:03:23 ~ 10:57:21` | **53m 58s** | ⚠️ `exit 127` (내부 완료) | 도중 `build.sh` 수정으로 종료 시점 오프셋 밀림; 내부 빌드 및 `buildroot-rpi3.raucb` (36M) 생성 100% 성공 |
+| `rpi3-recovery-buildroot` | 1차 | `2026-12-27 10:58:05 ~ 11:47:04` | **48m 59s** | ✅ 완료 (`exit 0`) | RO Buildroot `rootfs.ext4` (160M), `dropbear`/`dhcpcd`/`dd`/`rauc`/`u-boot-tools`/`fw-hello` |
+| `rpi3-ota-yocto` | 1차 | `2026-12-27 11:48:20 ~ 12:17:10` | **28m 49s** | ✅ 완료 (`exit 0`, 4,369 태스크) | `yocto-rpi3.raucb` (54M), `rootfs.ext4` (208M) |
+| `rpi3-ab-buildroot` | 2차 (증분) | `2026-12-28 06:03:00 ~ 06:03:14` | **0m 14s** | ✅ 완료 (`exit 0`) | `7f9a8cbd47` 반영 (사전 `uboot.env` 제거, `panic=10`/`reset` 롤백, `watchdog=on`/`gpu_mem=32`) |
+| `rpi3-ota-yocto` | 2차 (증분) | `2026-12-28 06:03:14 ~ 06:09:10` | **5m 56s** | ✅ 완료 (`exit 0`) | `7f9a8cbd47` 반영 (`libubootenv_%.bbappend` `/etc/fw_env.config`, `plat-fw-bundle.bb` `${THISDIR}` 상대경로) |
+
+*(상세 구현·5파티션 검증·RAUC 서명 검증 내역은 [U-Boot_AB_Recovery_RAUC_빌드.md](U-Boot_AB_Recovery_RAUC_%EB%B9%8C%EB%93%9C.md) 참조)*
+
+---
+
 ## 3. 보드 확장 빌드 이력 (`RPi 4B / ODROID-C2 / XU4 / C1`)
 
 | 보드 | 타겟 OS | 회차 | 소요 시간 | 결과 | 비고 |
