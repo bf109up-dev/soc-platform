@@ -320,6 +320,7 @@ flowchart LR
 ## 7. 단일 CIP 커널(`6.12-cip`) 및 Yocto 6.0 (`Wrynose`) 전환 검토
 
 > 추가 검토일: 2026-12-27  
+> 상세 사전 감사: [SW_플랫폼_통합.md](SW_플랫폼_통합.md) | 전환·자동화 테스트 전략: [migration_strategy.md](migration_strategy.md)  
 > 대상 보드: `RPi 3B/3B+`, `RPi 4B`(진행 중), `ODROID-C2`, `ODROID-XU4`, `ODROID-C1`
 
 ### 7-1. 기준 버전 및 구조적 충돌 지점
