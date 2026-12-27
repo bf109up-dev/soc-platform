@@ -1,0 +1,17 @@
+header:
+  version: 14
+  includes:
+    - ../board/rpi3-64.yml
+    - ../features/ota-rauc.yml
+
+target: plat-fw-bundle
+
+local_conf_header:
+  rpi3_ota: |
+    RPI_USE_U_BOOT = "1"
+    PREFERRED_PROVIDER_u-boot-fw-utils = "u-boot-fw-utils"
+    # Keep kernel Image & DTBs inside each slot's /boot/ for atomic A/B updates
+    RDEPENDS:${KERNEL_PACKAGE_NAME}-base = "kernel-image"
+    IMAGE_INSTALL:append = " kernel-image kernel-devicetree u-boot-fw-utils"
+    IMAGE_ROOTFS_EXTRA_SPACE = "32768"
+    IMAGE_OVERHEAD_FACTOR = "1.2"

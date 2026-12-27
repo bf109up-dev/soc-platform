@@ -1,0 +1,13 @@
+FILESEXTRAPATHS:prepend := "${THISDIR}/../../../../../common/ota:"
+
+SRC_URI:remove = "file://system.conf"
+SRC_URI:append = " file://system-rpi3.conf"
+
+RAUC_KEYRING_FILE = "keys/dev/ca.cert.pem"
+RAUC_KEYRING_URI = "file://keys/dev/ca.cert.pem;subdir=."
+
+do_install() {
+    install -d ${D}${sysconfdir}/rauc
+    install -m 0644 ${WORKDIR}/system-rpi3.conf ${D}${sysconfdir}/rauc/system.conf
+    install -m 0644 ${WORKDIR}/keys/dev/ca.cert.pem ${D}${sysconfdir}/rauc/ca.cert.pem
+}

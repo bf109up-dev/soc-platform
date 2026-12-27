@@ -16,6 +16,26 @@ case "${BOARD}" in
         DTBS=("bcm2710-rpi-3-b.dtb" "bcm2710-rpi-3-b-plus.dtb")
         OUT_WORK="${ROOT_DIR}/targets/buildroot/output"
         ;;
+    rpi4)
+        DEFCONFIG="rpi4_fw_defconfig"
+        KERNEL_IMG="Image"
+        DTBS=("bcm2711-rpi-4-b.dtb" "bcm2711-rpi-400.dtb" "bcm2711-rpi-cm4.dtb" "bcm2711-rpi-cm4s.dtb")
+        OUT_WORK="${ROOT_DIR}/targets/buildroot/output-${BOARD}"
+        ;;
+    rpi3-ab)
+        DEFCONFIG="rpi3_ab_defconfig"
+        KERNEL_IMG="Image"
+        DTBS=("bcm2710-rpi-3-b.dtb" "bcm2710-rpi-3-b-plus.dtb")
+        OUT_WORK="${ROOT_DIR}/targets/buildroot/output-rpi3-ab"
+        "${ROOT_DIR}/common/ota/gen-dev-keys.sh"
+        ;;
+    rpi3-recovery)
+        DEFCONFIG="rpi3_recovery_defconfig"
+        KERNEL_IMG="Image"
+        DTBS=("bcm2710-rpi-3-b.dtb" "bcm2710-rpi-3-b-plus.dtb")
+        OUT_WORK="${ROOT_DIR}/targets/buildroot/output-rpi3-recovery"
+        "${ROOT_DIR}/common/ota/gen-dev-keys.sh"
+        ;;
     odroid-c2)
         DEFCONFIG="odroid-c2_fw_defconfig"
         KERNEL_IMG="Image"
@@ -36,7 +56,7 @@ case "${BOARD}" in
         ;;
     *)
         echo "[ERROR] Unsupported BOARD for Buildroot: ${BOARD}"
-        echo "Supported: rpi3, odroid-c2, odroid-xu4, odroid-c1"
+        echo "Supported: rpi3, rpi4, odroid-c2, odroid-xu4, odroid-c1"
         exit 1
         ;;
 esac
@@ -63,7 +83,16 @@ docker run --rm \
         make O=${OUT_WORK_CONTAINER} -j8"
 
 echo "Collecting artifacts into ${OUT_DIR}..."
-cp -f "${OUT_WORK}/images/sdcard.img" "${OUT_DIR}/sdcard.img"
+if [[ -f "${OUT_WORK}/images/sdcard.img" ]]; then
+    cp -f "${OUT_WORK}/images/sdcard.img" "${OUT_DIR}/sdcard.img"
+fi
+if [[ -f "${OUT_WORK}/images/rootfs.ext4" ]]; then
+    cp -f "${OUT_WORK}/images/rootfs.ext4" "${OUT_DIR}/rootfs.ext4"
+fi
+if [[ -f "${OUT_WORK}/images/buildroot-rpi3.raucb" ]]; then
+    mkdir -p "${ROOT_DIR}/out/ota"
+    cp -f "${OUT_WORK}/images/buildroot-rpi3.raucb" "${ROOT_DIR}/out/ota/buildroot-rpi3.raucb"
+fi
 if [[ -f "${OUT_WORK}/images/${KERNEL_IMG}" ]]; then
     cp -f "${OUT_WORK}/images/${KERNEL_IMG}" "${OUT_DIR}/${KERNEL_IMG}"
 fi

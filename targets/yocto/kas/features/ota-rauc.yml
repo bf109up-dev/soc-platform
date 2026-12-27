@@ -1,0 +1,19 @@
+header:
+  version: 14
+
+repos:
+  meta-plat-ota:
+    path: meta-plat-ota
+
+  meta-rauc:
+    url: https://github.com/rauc/meta-rauc.git
+    branch: scarthgap
+    commit: d63878f20eba7a85ecf53566e7a3377e78bb46ac
+    path: repos/meta-rauc
+
+local_conf_header:
+  ota_rauc: |
+    DISTRO_FEATURES:append = " rauc"
+    IMAGE_FSTYPES:append = " ext4"
+    IMAGE_INSTALL:append = " rauc rauc-mark-good"
+    SYSTEMD_AUTO_ENABLE:pn-rauc-mark-good = "enable"

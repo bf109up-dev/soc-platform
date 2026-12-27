@@ -14,6 +14,19 @@ case "${BOARD}" in
         DTBS=("bcm2710-rpi-3-b.dtb" "bcm2710-rpi-3-b-plus.dtb")
         BUILD_DIR="${ROOT_DIR}/targets/yocto/build"
         ;;
+    rpi4)
+        KAS_FILE="/workspace/targets/yocto/kas/board/rpi4-64.yml"
+        MACHINE="raspberrypi4-64"
+        DTBS=("bcm2711-rpi-4-b.dtb" "bcm2711-rpi-400.dtb" "bcm2711-rpi-cm4.dtb" "bcm2711-rpi-cm4s.dtb")
+        BUILD_DIR="${ROOT_DIR}/targets/yocto/build-${BOARD}"
+        ;;
+    rpi3-ota)
+        KAS_FILE="/workspace/targets/yocto/kas/board/rpi3-64-ota.yml"
+        MACHINE="raspberrypi3-64"
+        DTBS=("bcm2710-rpi-3-b.dtb" "bcm2710-rpi-3-b-plus.dtb")
+        BUILD_DIR="${ROOT_DIR}/targets/yocto/build-rpi3-ota"
+        "${ROOT_DIR}/common/ota/gen-dev-keys.sh"
+        ;;
     odroid-c2)
         KAS_FILE="/workspace/targets/yocto/kas/base/scarthgap.yml:/workspace/targets/yocto/kas/board/odroid-c2.yml"
         MACHINE="hardkernel-odroidc2"
@@ -30,7 +43,7 @@ case "${BOARD}" in
         ;;
     *)
         echo "[ERROR] Unsupported BOARD for Yocto: ${BOARD}"
-        echo "Supported: rpi3 (planned: odroid-c2, odroid-xu4)"
+        echo "Supported: rpi3, rpi4, odroid-c2 (planned: odroid-xu4)"
         exit 1
         ;;
 esac
@@ -58,8 +71,27 @@ fi
 
 if [[ -n "${WIC_IMG}" && -f "${WIC_IMG}" ]]; then
     cp -f "${WIC_IMG}" "${OUT_DIR}/sdcard.img"
-else
+elif [[ "${BOARD}" != "rpi3-ota" ]]; then
     echo "[WARN] Uncompressed .wic image not found in ${DEPLOY_DIR}"
+fi
+
+# Phase 2.5 OTA artifacts (rootfs.ext4 + signed .raucb bundle)
+if [[ "${BOARD}" == "rpi3-ota" ]]; then
+    mkdir -p "${ROOT_DIR}/out/ota" "${ROOT_DIR}/out/rpi3/yocto-ota"
+    EXT4_IMG="${DEPLOY_DIR}/plat-fw-image-${MACHINE}.rootfs.ext4"
+    if [[ ! -f "${EXT4_IMG}" ]]; then
+        EXT4_IMG="$(find "${DEPLOY_DIR}" -maxdepth 1 -name "plat-fw-image-${MACHINE}*.ext4" ! -name "*.bz2" | head -n 1 || true)"
+    fi
+    if [[ -n "${EXT4_IMG}" && -f "${EXT4_IMG}" ]]; then
+        cp -f "${EXT4_IMG}" "${ROOT_DIR}/out/rpi3/yocto-ota/rootfs.ext4"
+    fi
+    RAUC_BUNDLE="${DEPLOY_DIR}/plat-fw-bundle-${MACHINE}.raucb"
+    if [[ -f "${RAUC_BUNDLE}" ]]; then
+        cp -f "${RAUC_BUNDLE}" "${ROOT_DIR}/out/rpi3/yocto-ota/yocto-rpi3.raucb"
+        cp -f "${RAUC_BUNDLE}" "${ROOT_DIR}/out/ota/yocto-rpi3.raucb"
+    else
+        echo "[WARN] RAUC bundle not found in ${DEPLOY_DIR}"
+    fi
 fi
 
 if [[ -f "${DEPLOY_DIR}/Image" ]]; then

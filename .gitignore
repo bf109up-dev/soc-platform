@@ -17,6 +17,14 @@ targets/buildroot/output-*/
 *.local
 wpa_supplicant.conf
 
+# Development RAUC signing private keys / CA state (generated via common/ota/gen-dev-keys.sh)
+common/ota/keys/dev/private/
+common/ota/keys/dev/certs/
+common/ota/keys/dev/*.csr.pem
+common/ota/keys/dev/index.txt*
+common/ota/keys/dev/serial*
+common/ota/keys/dev/openssl.cnf
+
 # Editor / OS
 .vscode/
 .DS_Store

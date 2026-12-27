@@ -41,6 +41,31 @@ static void print_os_pretty_name(void) {
     }
 }
 
+static void print_boot_slot(void) {
+    FILE *fp = fopen("/proc/cmdline", "r");
+    if (!fp) {
+        printf("Slot    : unknown\n");
+        return;
+    }
+
+    char buf[1024];
+    if (fgets(buf, sizeof(buf), fp)) {
+        char *p = strstr(buf, "rauc.slot=");
+        if (p) {
+            p += 10;
+            char *end = strpbrk(p, " \t\r\n");
+            if (end) {
+                *end = '\0';
+            }
+            printf("Slot    : %s\n", p);
+            fclose(fp);
+            return;
+        }
+    }
+    fclose(fp);
+    printf("Slot    : unknown (non-OTA boot)\n");
+}
+
 int main(void) {
     struct utsname uts;
     struct sysinfo si;
@@ -52,6 +77,7 @@ int main(void) {
     printf(" fw-hello v%s (SoC Platform FW)\n", FW_HELLO_VERSION);
     printf("========================================\n");
     printf("Host    : %s\n", hostname);
+    print_boot_slot();
     print_os_pretty_name();
 
     if (uname(&uts) == 0) {
