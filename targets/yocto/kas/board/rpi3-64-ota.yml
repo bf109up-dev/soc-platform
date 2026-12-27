@@ -1,8 +1,5 @@
 header:
   version: 14
-  includes:
-    - ../board/rpi3-64.yml
-    - ../features/ota-rauc.yml
 
 target: plat-fw-bundle
 

@@ -9,13 +9,14 @@ BR_REC_OUT="${ROOT_DIR}/targets/buildroot/output-rpi3-recovery"
 YOCTO_OTA_OUT="${ROOT_DIR}/out/rpi3/yocto-ota"
 OTA_DIR="${ROOT_DIR}/out/ota"
 STAGE_DIR="${OTA_DIR}/.stage"
+EMPTY_ROOT="${OTA_DIR}/.rootpath"
 GENIMAGE_TMP="${OTA_DIR}/.genimage.tmp"
 DOCKER_IMG="rpi-fw-buildroot:latest"
 
 mkdir -p "${OTA_DIR}"
-rm -rf "${STAGE_DIR}" "${GENIMAGE_TMP}"
-mkdir -p "${STAGE_DIR}" "${GENIMAGE_TMP}"
-trap 'rm -rf "${STAGE_DIR}" "${GENIMAGE_TMP}"' EXIT
+rm -rf "${STAGE_DIR}" "${EMPTY_ROOT}" "${GENIMAGE_TMP}"
+mkdir -p "${STAGE_DIR}" "${EMPTY_ROOT}" "${GENIMAGE_TMP}"
+trap 'rm -rf "${STAGE_DIR}" "${EMPTY_ROOT}" "${GENIMAGE_TMP}"' EXIT
 
 # Validate required artifacts from Buildroot A/B
 for req in u-boot.bin boot.scr uboot-env.bin rootfs.ext4 bcm2710-rpi-3-b.dtb bcm2710-rpi-3-b-plus.dtb; do
@@ -31,8 +32,10 @@ if [[ ! -f "${BR_REC_OUT}/images/rootfs.ext4" ]]; then
 fi
 
 # Stage p1 boot files (16 MiB offset reserved for multi-SoC raw bootloaders)
-cp -rf "${BR_AB_OUT}/images/rpi-firmware" "${STAGE_DIR}/rpi-firmware"
+mkdir -p "${STAGE_DIR}/rpi-firmware"
+cp -a "${BR_AB_OUT}/images/rpi-firmware/." "${STAGE_DIR}/rpi-firmware/"
 cp -f "${ROOT_DIR}/targets/buildroot/external/board/rpi3/boot/config-ab.txt" "${STAGE_DIR}/rpi-firmware/config.txt"
+test -f "${STAGE_DIR}/rpi-firmware/bootcode.bin" || { echo "[ERROR] bootcode.bin missing in stage"; exit 1; }
 cp -f "${BR_AB_OUT}/images/bcm2710-rpi-3-b.dtb" "${STAGE_DIR}/"
 cp -f "${BR_AB_OUT}/images/bcm2710-rpi-3-b-plus.dtb" "${STAGE_DIR}/"
 cp -f "${BR_AB_OUT}/images/u-boot.bin" "${STAGE_DIR}/u-boot.bin"
@@ -67,9 +70,10 @@ docker run --rm \
     -u "$(id -u):$(id -g)" \
     -v "${ROOT_DIR}:/workspace" \
     -w /workspace \
+    -e PATH="/workspace/targets/buildroot/output-rpi3-ab/host/sbin:/workspace/targets/buildroot/output-rpi3-ab/host/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
     "${DOCKER_IMG}" \
-    /workspace/targets/buildroot/output-rpi3-ab/host/bin/genimage \
-        --rootpath /workspace/out/ota/.stage \
+    genimage \
+        --rootpath /workspace/out/ota/.rootpath \
         --tmppath /workspace/out/ota/.genimage.tmp \
         --inputpath /workspace/out/ota/.stage \
         --outputpath /workspace/out/ota \

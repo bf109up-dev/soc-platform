@@ -9,7 +9,7 @@ DOCKER_IMG="rpi-fw-yocto:latest"
 
 case "${BOARD}" in
     rpi3)
-        KAS_FILE="/workspace/targets/yocto/kas/board/rpi3-64.yml"
+        KAS_FILE="/workspace/targets/yocto/kas/base/scarthgap.yml:/workspace/targets/yocto/kas/board/rpi3-64.yml"
         MACHINE="raspberrypi3-64"
         DTBS=("bcm2710-rpi-3-b.dtb" "bcm2710-rpi-3-b-plus.dtb")
         BUILD_DIR="${ROOT_DIR}/targets/yocto/build"
@@ -21,7 +21,7 @@ case "${BOARD}" in
         BUILD_DIR="${ROOT_DIR}/targets/yocto/build-${BOARD}"
         ;;
     rpi3-ota)
-        KAS_FILE="/workspace/targets/yocto/kas/board/rpi3-64-ota.yml"
+        KAS_FILE="/workspace/targets/yocto/kas/base/scarthgap.yml:/workspace/targets/yocto/kas/board/rpi3-64.yml:/workspace/targets/yocto/kas/features/ota-rauc.yml:/workspace/targets/yocto/kas/board/rpi3-64-ota.yml"
         MACHINE="raspberrypi3-64"
         DTBS=("bcm2710-rpi-3-b.dtb" "bcm2710-rpi-3-b-plus.dtb")
         BUILD_DIR="${ROOT_DIR}/targets/yocto/build-rpi3-ota"

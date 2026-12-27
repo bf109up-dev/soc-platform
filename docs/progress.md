@@ -1,15 +1,15 @@
 # SoC 공용플랫폼 진행 현황판 (`progress.md`)
 
-> 최종 업데이트: 2026-12-27 10:19 KST  
-> 현재 HEAD: `4f6d7d0ae4` (`main`, `origin/main`과 동기화됨; 워킹트리에 Phase 2.5 미커밋 작업분 존재)  
-> 설계·로드맵 기준서: [implementation_plan.md](implementation_plan.md) | 아키텍처 검토: [soc_platform_review.md](soc_platform_review.md)  
+> 최종 업데이트: 2026-12-27 12:19 KST  
+> 현재 HEAD: `e4f93ca66f` (`main`, `origin/main`과 동기화됨; Phase 2.5 구현 `755d3a3efe` + 빌드·검증 완료)  
+> 설계·로드맵 기준서: [implementation_plan.md](implementation_plan.md) | 아키텍처 검토: [soc_platform_review.md](soc_platform_review.md) | 통합 사전 감사: [SW_플랫폼_통합.md](SW_플랫폼_통합.md) | 마이그레이션 전략: [migration_strategy.md](migration_strategy.md)  
 > 승계 이력: `RPI 개발` 채팅(보관/Archived, Phase 0~2 기준선) · `SoC 공용플랫폼 개발 검토` 채팅(이전 후 삭제)
 
 ## 1. 보드 × OS × 기능 매트릭스
 
 | 보드 (SoC / 아키텍처) | RAM | Buildroot | Yocto (`scarthgap`) | `U-Boot + A/B + Recovery` | 비고 |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **RPi 3B/3B+** (`BCM2710` / `aarch64`) | 1 GB | ✅ 실기 완료 | ✅ 실기 완료 | ⏳ 진행 중 (별도 채팅) | Phase 0~2 기준선; Phase 2.5 미커밋 작업 및 `rpi3-ab` 빌드 진행 중 |
+| **RPi 3B/3B+** (`BCM2710` / `aarch64`) | 1 GB | ✅ 실기 완료 | ✅ 실기 완료 | ✅ 빌드/검증 완료 (실기 대기) | Phase 0~2.5 기준선 (`out/ota/`) |
 | **ODROID-C2** (`S905` / `aarch64`) | 2 GB | ✅ 빌드 완료 (실기 대기) | ✅ 빌드 완료 (실기 대기) | ⏳ 예정 | BR: `BL1/BL2/FIP + U-Boot 2025.01` (`p1` 16M) / Yocto: `meta-meson` `fitImage` |
 | **ODROID-XU4** (`Exynos5422` / `armv7l`) | 2 GB | ✅ 빌드 완료 (실기 대기) | ⏳ 예정 | ⏳ 예정 | 32-bit `armhf` + `U-Boot 2025.01`, `p1` 16M (`BL1/BL2/TZSW` 별도 fusing) |
 | **ODROID-C1** (`S805` / `armv7l`) | 1 GB | ✅ 빌드 완료 (실기 대기) | ➖ 제외 권장 | ⏳ 예정 | mainline `meson8b` + `boot.scr`, `p1` 16M (`BL1/U-Boot` 별도 fusing) |
@@ -56,15 +56,15 @@
 
 ## 4. 남은 작업 체크리스트 ⏳
 
-### A. Phase 2.5 — `U-Boot + A/B + Recovery` 공용 OTA 기준선 (진행 중 · 별도 채팅)
-> 현재 워킹트리에 미커밋 구현이 반영되어 있으며(`Makefile` `ota*` 타겟, `common/ota/`, `scripts/build-ota-image.sh`, `rpi3_{ab,recovery}_defconfig`, `targets/yocto/kas/board/rpi3-64-ota.yml`, `targets/yocto/meta-plat-ota/`, `fw-hello` `rauc.slot=` 출력 추가 등), `out/logs/rpi3-ab-buildroot-20261227-100323.log`에서 `rpi3-ab` Buildroot 빌드가 진행 중입니다. (커밋/검증 완료 후 아래 항목 체크 예정)
+### A. Phase 2.5 — `U-Boot + A/B + Recovery` 공용 OTA 기준선 (✅ RPi 3 빌드·서명·파티션 검증 완료)
+> `out/ota/sdcard-ab.img` (`1.58 GiB`, hybrid MBR+GPT, `p1` `16 MiB` 정렬), `out/ota/buildroot-rpi3.raucb` (`36M`, verity, 서명 검증 통과), `out/ota/yocto-rpi3.raucb` (`54M`, verity, 서명 검증 통과) 생성 완료.
 
-- [ ] `p1` 시작 오프셋 `16 MiB` 이상 정렬 (RPi 3 및 ODROID raw `BL1/BL2/FIP` 영역 충돌 방지)
-- [ ] `U-Boot` + `boot.scr` 기반 5파티션(`p1` boot / `p2` rootfs_A / `p3` rootfs_B / `p4` recovery / `p5` data) 통합 이미지(`genimage` / `wic`) 구성
-- [ ] `boot_a_left` / `boot_b_left` 자동 롤백 및 `p4 (recovery)` 자동 폴백 스크립트 구현
-- [ ] Buildroot / Yocto 양쪽에 `RAUC` (서명 검증 + `.raucb`) 및 부팅 성공 마킹 서비스 통합
-- [ ] `p4 (recovery)` 최소 Buildroot RO OS (`dropbear` + `dhcpcd` + `dd` + `rauc` + `u-boot-tools`) 구성
-- [ ] `A→B` 업데이트, 자동 롤백, `Buildroot ↔ Yocto` 전환, `/data` 보존 실기 검증
+- [x] `p1` 시작 오프셋 `16 MiB` 정렬 (`sector 32768`, RPi 3 및 ODROID raw `BL1/BL2/FIP` 영역 충돌 방지)
+- [x] `U-Boot` + `boot.scr` 기반 5파티션(`p1` boot 64M / `p2` rootfs_A 512M / `p3` rootfs_B 512M / `p4` recovery RO 256M / `p5` data 256M) hybrid MBR+GPT 통합 이미지(`out/ota/sdcard-ab.img`) 생성
+- [x] `BOOT_A_LEFT` / `BOOT_B_LEFT` (기본값 `3`) 기반 자동 롤백 및 `p4 (recovery RO)` 자동 폴백 스크립트 구현 (`common/ota/boot-rpi3.cmd`)
+- [x] Buildroot / Yocto 양쪽에 `RAUC` (서명 검증 통과 `buildroot-rpi3.raucb`, `yocto-rpi3.raucb`) 및 부팅 성공 마킹 서비스(`S99rauc-mark-good`, `rauc-mark-good.service`) 통합
+- [x] `p4 (recovery)` 최소 Buildroot RO OS (`dropbear` + `dhcpcd` + `dd` + `rauc` + `u-boot-tools` + `fw-hello`, `160M`) 구성
+- [ ] 실기 SD 플래싱 후 `A→B` 업데이트, 자동 롤백, `Buildroot ↔ Yocto` 전환, `/data` 보존 검증
 
 ### B. ODROID Buildroot 첫 빌드 & 실기 확장
 - [x] `ODROID-C2` (`S905`, `aarch64`): `make buildroot BOARD=odroid-c2` 빌드 성공 (`out/odroid-c2/buildroot/sdcard.img`, 336 MiB, `Image` 37 MiB, `BL1/BL2/FIP + U-Boot 2025.01`, `p1` `16 MiB` 정렬, `fw-hello` `aarch64` 확인)
@@ -77,6 +77,7 @@
 - [ ] `ODROID-C1` 실기용 Hardkernel S805 `BL1 + U-Boot` fusing 연동 및 UART(`ttyAML0`) 부팅 검증 *(참고: 현재 `gnueabi` `/lib/ld-linux.so.3`로 빌드됨 — 필요 시 `BR2_ARM_EABIHF` 강제 점검)*
 
 ### C. 선택 / 후속 확장
+- [ ] **CIP `6.12` + Yocto 6.0 (`Wrynose`) 전환 및 자동화 테스트**: 사전 감사([SW_플랫폼_통합.md](SW_플랫폼_통합.md)) 및 단계별 전환·`smoke-test.sh` 전략([migration_strategy.md](migration_strategy.md)) 반영
 - [ ] (선택) RPi 3 Ethernet SSH 접속·DHCP IP 확인, Wi-Fi 설정 추가
 - [ ] Phase A 정책 4가지 확정 ([soc_platform_review.md](soc_platform_review.md) §6) → `manifests/matrix.yaml` · `manifest.json` · `plat-bootctl`
 - [ ] Phase 3 **Ubuntu** (`mmdebstrap` / Ubuntu Base 24.04 LTS arm64 + `.deb`)
@@ -86,6 +87,8 @@
 
 ## 5. 최근 Git 커밋 이력
 
+- `e4f93ca` `docs: add CIP 6.12 & Yocto 6.0 review, migration/integration docs, and sync plan/progress`
+- `755d3a3` `feat(platform): add Phase 2.5 RPi 3 A/B + Recovery + RAUC and RPi 4B targets`
 - `4f6d7d0` `docs: record ODROID-C2 Yocto 2nd rebuild and sync plan/progress`
 - `96aa5e5` `feat(yocto): add ODROID-C2 (meta-meson scarthgap) reusing meta-plat-common unchanged`
 - `f587ad3` `feat(odroid-c1): complete first mainline meson8b Buildroot build with 16M-aligned layout`
