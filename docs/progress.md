@@ -1,6 +1,6 @@
 # SoC 공용플랫폼 진행 현황판 (`progress.md`)
 
-> 최종 업데이트: 2026-12-27 09:58 KST  
+> 최종 업데이트: 2026-12-27 10:16 KST  
 > 설계·로드맵 기준서: [implementation_plan.md](implementation_plan.md) | 아키텍처 검토: [soc_platform_review.md](soc_platform_review.md)  
 > 승계 이력: `RPI 개발` 채팅(보관/Archived, Phase 0~2 기준선) · `SoC 공용플랫폼 개발 검토` 채팅(이전 후 삭제)
 
@@ -67,7 +67,7 @@
 - [x] `ODROID-C2` (`S905`, `aarch64`): `make buildroot BOARD=odroid-c2` 빌드 성공 (`out/odroid-c2/buildroot/sdcard.img`, 336 MiB, `Image` 37 MiB, `BL1/BL2/FIP + U-Boot 2025.01`, `p1` `16 MiB` 정렬, `fw-hello` `aarch64` 확인)
 - [ ] `ODROID-C2` 실기 SD 플래싱 및 UART(`ttyAML0`) / SSH / `fw-hello` 부팅 검증
 - [x] `ODROID-XU4` (`Exynos5422`, `armv7l`): `make buildroot BOARD=odroid-xu4` 빌드 성공 (`out/odroid-xu4/buildroot/sdcard.img`, 336 MiB, `zImage` 8.3 MiB, `u-boot.bin` 544 KiB, `p1` `16 MiB` 정렬, `fw-hello` `armhf` 확인)
-- [x] `ODROID-C2` (`hardkernel-odroidc2`) Yocto (`scarthgap`) 빌드 성공 (`meta-meson` `524ab040...`, `meta-plat-common` 수정 0줄, `out/odroid-c2/yocto/sdcard.img` 247 MiB, `fitImage` 11 MiB, `fw-hello cortexa53 1.0-r0` 확인)
+- [x] `ODROID-C2` (`hardkernel-odroidc2`) Yocto (`scarthgap`) 빌드 성공 (`meta-meson` `524ab040...`, `meta-plat-common` 수정 0줄, `out/odroid-c2/yocto/sdcard.img` 247 MiB, `fitImage` 11 MiB, `fw-hello cortexa53 1.0-r0` 확인; 2차 재빌드 `4m 51s`, `sstate` 4,094 히트)
 - [ ] `ODROID-XU4` 실기용 Hardkernel 서명 `BL1/BL2/TZSW` fusing 연동 및 UART(`ttySAC2`) 부팅 검증
 - [ ] `ODROID-XU4` Yocto 진행 방식 결정 (`akuster/meta-odroid`에 `scarthgap` 브랜치 없음 — `kirkstone`/`styhead` 별도 구성 또는 호환 포크 검토)
 - [x] `ODROID-C1` (`S805`, `armv7l`): `make buildroot BOARD=odroid-c1` 빌드 성공 (`out/odroid-c1/buildroot/sdcard.img`, 336 MiB, `zImage` 12 MiB, `meson8b-odroidc1.dtb` 22 KiB, `p1` `16 MiB` 정렬, `fw-hello` `ELF 32-bit armel` 확인)
@@ -83,6 +83,7 @@
 
 ## 5. 최근 Git 커밋 이력
 
+- `96aa5e5` `feat(yocto): add ODROID-C2 (meta-meson scarthgap) reusing meta-plat-common unchanged`
 - `f587ad3` `feat(odroid-c1): complete first mainline meson8b Buildroot build with 16M-aligned layout`
 - `4da5d0f` `feat(odroid-xu4): complete first 32-bit armhf Buildroot build with U-Boot 2025.01 and 16M-aligned layout`
 - `81c80c4` `feat(odroid-c2): complete Buildroot build with Amlogic BL1/BL2/FIP, U-Boot 2025.01, and 16M-aligned layout`

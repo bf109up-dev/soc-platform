@@ -202,7 +202,7 @@ Yocto보다 빌드/반복 검증이 빠르므로 Buildroot로 먼저 커널·부
 
 | 순서 | 보드 (`MACHINE`) | BSP 업스트림 레이어 (커밋 SHA 고정) | 추가할 내부 구성 | 산출물 / 검증 |
 | :---: | :--- | :--- | :--- | :--- |
-| **1** | **ODROID-C2** (`odroid-c2`) | `meta-meson` *(또는 `scarthgap` 호환 커밋 확인)* | `meta-plat-bsp-amlogic` + `kas/board/odroid-c2.yml` + `targets/yocto/build.sh` 분기 | `out/odroid-c2/yocto/sdcard.img` (`.wic`), `systemd` + `fw-hello` + `ttyAML0` |
+| **1** | **ODROID-C2** (`hardkernel-odroidc2`) | `meta-meson` `scarthgap` (`524ab040...` 고정, ✅ 완료) | `meta-plat-bsp-amlogic` + `kas/board/odroid-c2.yml` + `targets/yocto/build.sh` 분기 (✅ 완료) | `out/odroid-c2/yocto/sdcard.img` (247 MiB, `fitImage` 11 MiB), `fw-hello cortexa53` 확인 (실기 대기) |
 | **2** | **ODROID-XU4** (`odroid-xu4`) | `meta-odroid` *(또는 `scarthgap` 호환 커밋 확인)* | `meta-plat-bsp-odroid` (또는 `meta-plat-bsp-exynos`) + `kas/board/odroid-xu4.yml` + `build.sh` 분기 | `out/odroid-xu4/yocto/sdcard.img` (`.wic`), `armhf` `systemd` + `fw-hello` + `ttySAC2` |
 | **제외** | **ODROID-C1** (`S805`, 1 GB) | - | **Buildroot 전용 정책** (`scarthgap` 레이어/RAM 제약으로 제외) | Buildroot만 유지 |
 
