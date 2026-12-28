@@ -4,6 +4,8 @@
 # Manual one-shot recovery entry:
 #   fw_setenv boot_target recovery && reboot
 
+setenv extra_bootargs ""
+
 if test "${boot_target}" = "recovery"; then
     echo "[OTA] Manual recovery requested; clearing one-shot flag."
     setenv boot_target ""
@@ -12,6 +14,7 @@ if test "${boot_target}" = "recovery"; then
     setenv rootdev "/dev/mmcblk0p4"
     setenv rootopts "ro"
     setenv rauc_slot "recovery"
+    setenv extra_bootargs "maxcpus=1"
 else
     test -n "${BOOT_ORDER}" || setenv BOOT_ORDER "A B"
     test -n "${BOOT_A_LEFT}" || setenv BOOT_A_LEFT 3
@@ -52,15 +55,34 @@ else
         setenv rootdev "/dev/mmcblk0p4"
         setenv rootopts "ro"
         setenv rauc_slot "recovery"
+        setenv extra_bootargs "maxcpus=1"
     fi
 fi
 
-setenv bootargs "console=serial0,115200 console=ttyAMA0,115200 root=${rootdev} rootfstype=ext4 rootwait ${rootopts} panic=10 rauc.slot=${rauc_slot}"
+setenv bootargs "console=serial0,115200 console=ttyAMA0,115200 root=${rootdev} rootfstype=ext4 rootwait ${rootopts} panic=10 rauc.slot=${rauc_slot} ${extra_bootargs}"
 echo "[OTA] Loading mmc 0:${bootpart}:/boot/Image ..."
 
 if ext4load mmc 0:${bootpart} ${kernel_addr_r} /boot/Image; then
-    echo "[OTA] Booting slot=${rauc_slot} (${rootdev}, ${rootopts})"
-    booti ${kernel_addr_r} - ${fdt_addr}
+    # Keep start.elf-provided FDT (${fdt_addr}) as primary on RPi 3 so overlays
+    # (e.g. disable-bt, watchdog=on) stay intact. Allow opt-in slot DTB via
+    # use_slot_dtb=1 or fall back to it when ${fdt_addr} is empty.
+    setenv boot_fdt "${fdt_addr}"
+    if test "${use_slot_dtb}" = "1"; then
+        echo "[OTA] Opt-in slot DTB requested; loading mmc 0:${bootpart}:/boot/bcm2710-rpi-3-b.dtb ..."
+        if ext4load mmc 0:${bootpart} ${fdt_addr_r} /boot/bcm2710-rpi-3-b.dtb; then
+            setenv boot_fdt "${fdt_addr_r}"
+        else
+            echo "[OTA] WARN: Failed to load slot DTB; keeping start.elf FDT (${fdt_addr})."
+        fi
+    elif test -z "${boot_fdt}"; then
+        echo "[OTA] fdt_addr empty; falling back to mmc 0:${bootpart}:/boot/bcm2710-rpi-3-b.dtb ..."
+        if ext4load mmc 0:${bootpart} ${fdt_addr_r} /boot/bcm2710-rpi-3-b.dtb; then
+            setenv boot_fdt "${fdt_addr_r}"
+        fi
+    fi
+
+    echo "[OTA] Booting slot=${rauc_slot} (${rootdev}, ${rootopts}, fdt=${boot_fdt})"
+    booti ${kernel_addr_r} - ${boot_fdt}
     echo "[OTA] ERROR: booti failed for slot=${rauc_slot}!"
     if test "${bootpart}" != "4"; then
         echo "[OTA] Resetting to retry / roll back via BOOT_ORDER..."

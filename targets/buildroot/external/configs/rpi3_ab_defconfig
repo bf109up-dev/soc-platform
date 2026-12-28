@@ -34,7 +34,7 @@ BR2_PACKAGE_RPI_FIRMWARE=y
 BR2_PACKAGE_RPI_FIRMWARE_BOOTCODE_BIN=y
 BR2_PACKAGE_RPI_FIRMWARE_VARIANT_PI=y
 
-# U-Boot 2025.01 (rpi_arm64) + A/B boot.scr (uboot.env created by saveenv on first boot)
+# U-Boot 2025.01 (rpi_arm64) + A/B boot.scr (raw redundant MMC env at 14 MiB / 15 MiB)
 BR2_TARGET_UBOOT=y
 BR2_TARGET_UBOOT_BUILD_SYSTEM_KCONFIG=y
 BR2_TARGET_UBOOT_BOARD_DEFCONFIG="rpi_arm64"
@@ -48,8 +48,9 @@ BR2_TARGET_UBOOT_NEEDS_GNUTLS=y
 BR2_PACKAGE_UBOOT_TOOLS=y
 BR2_PACKAGE_UBOOT_TOOLS_FWPRINTENV=y
 
-# Host U-Boot tools (boot.scr only; uboot.env is created by boot.scr saveenv on
-# first boot so U-Boot preserves its compiled-in default env such as bootcmd/kernel_addr_r)
+# Host U-Boot tools (boot.scr only; raw redundant MMC env at 14 MiB / 15 MiB is
+# initialized by boot.scr saveenv on first boot so U-Boot preserves its compiled-in
+# default env such as bootcmd/kernel_addr_r)
 BR2_PACKAGE_HOST_UBOOT_TOOLS=y
 BR2_PACKAGE_HOST_UBOOT_TOOLS_BOOT_SCRIPT=y
 BR2_PACKAGE_HOST_UBOOT_TOOLS_BOOT_SCRIPT_SOURCE="/workspace/common/ota/boot-rpi3.cmd"
@@ -69,6 +70,7 @@ BR2_PACKAGE_IPROUTE2=y
 BR2_PACKAGE_FW_HELLO=y
 
 # Root filesystem (fits inside 512M p2/p3 slot)
+BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="/workspace/common/ota/busybox-ota.fragment"
 BR2_PACKAGE_KMOD=y
 BR2_PACKAGE_KMOD_TOOLS=y
 BR2_PACKAGE_E2FSPROGS=y

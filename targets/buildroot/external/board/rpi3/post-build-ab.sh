@@ -30,26 +30,51 @@ mkdir -p "${TARGET_DIR}/etc/rauc"
 cp -f "${OTA_DIR}/system-rpi3.conf" "${TARGET_DIR}/etc/rauc/system.conf"
 cp -f "${OTA_DIR}/keys/dev/ca.cert.pem" "${TARGET_DIR}/etc/rauc/ca.cert.pem"
 
-# U-Boot environment access via /boot/firmware/uboot.env
+# U-Boot environment access via raw redundant MMC gap (14 MiB / 15 MiB)
 cp -f "${OTA_DIR}/fw_env.config" "${TARGET_DIR}/etc/fw_env.config"
 
-# Mountpoints for fixed p1 (/boot/firmware) and persistent p5 (/data)
+# Mountpoints for fixed p1 (/boot/firmware RO) and persistent p5 (/data by LABEL)
 mkdir -p "${TARGET_DIR}/boot/firmware" "${TARGET_DIR}/data"
 
-grep -q '/boot/firmware' "${TARGET_DIR}/etc/fstab" 2>/dev/null || \
-    echo '/dev/mmcblk0p1	/boot/firmware	vfat	defaults,nofail	0	2' >> "${TARGET_DIR}/etc/fstab"
-grep -q ' /data ' "${TARGET_DIR}/etc/fstab" 2>/dev/null || \
-    echo '/dev/mmcblk0p5	/data	ext4	defaults,nofail	0	2' >> "${TARGET_DIR}/etc/fstab"
+touch "${TARGET_DIR}/etc/fstab"
+sed -i -E '/[[:space:]]\/boot\/firmware[[:space:]]/d; /[[:space:]]\/data[[:space:]]/d' "${TARGET_DIR}/etc/fstab"
+echo '/dev/mmcblk0p1	/boot/firmware	vfat	ro,nofail	0	0' >> "${TARGET_DIR}/etc/fstab"
+echo 'LABEL=data	/data	ext4	defaults,nofail	0	2' >> "${TARGET_DIR}/etc/fstab"
+
+# Offline recovery partition updater
+install -m 0755 "${OTA_DIR}/update-recovery.sh" "${TARGET_DIR}/usr/sbin/update-recovery.sh"
+
+# Hardware watchdog client (max 15s timeout for bcm2835-wdt)
+mkdir -p "${TARGET_DIR}/etc/init.d"
+cat <<'EOF' > "${TARGET_DIR}/etc/init.d/S10watchdog"
+#!/bin/sh
+case "$1" in
+    start)
+        if [ -c /dev/watchdog ]; then
+            echo "Starting hardware watchdog daemon (t=5s, T=15s)..."
+            /sbin/watchdog -t 5 -T 15 /dev/watchdog
+        fi
+        ;;
+    stop|restart)
+        ;;
+esac
+exit 0
+EOF
+chmod +x "${TARGET_DIR}/etc/init.d/S10watchdog"
 
 # Mark active slot good on successful boot (resets BOOT_A_LEFT/BOOT_B_LEFT to 3)
-mkdir -p "${TARGET_DIR}/etc/init.d"
 cat <<'EOF' > "${TARGET_DIR}/etc/init.d/S99rauc-mark-good"
 #!/bin/sh
 case "$1" in
     start)
         if grep -qE 'rauc\.slot=(A|B)' /proc/cmdline; then
-            echo "Marking current RAUC slot as good..."
-            /usr/bin/rauc status mark-good || echo "[WARN] rauc mark-good failed"
+            if grep -q ' /data ' /proc/mounts && /usr/bin/fw-hello >/dev/null 2>&1; then
+                echo "Marking current RAUC slot as good..."
+                /usr/bin/rauc status mark-good || echo "[WARN] rauc mark-good failed"
+            else
+                echo "[ERROR] OTA healthcheck failed; skipping rauc mark-good"
+                exit 1
+            fi
         fi
         ;;
     stop|restart)

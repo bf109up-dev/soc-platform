@@ -33,7 +33,7 @@ mkdir -p "${TARGET_DIR}/etc/rauc"
 cp -f "${OTA_DIR}/system-rpi3.conf" "${TARGET_DIR}/etc/rauc/system.conf"
 cp -f "${OTA_DIR}/keys/dev/ca.cert.pem" "${TARGET_DIR}/etc/rauc/ca.cert.pem"
 
-# U-Boot environment access via /boot/firmware/uboot.env
+# U-Boot environment access via raw redundant MMC gap (14 MiB / 15 MiB)
 cp -f "${OTA_DIR}/fw_env.config" "${TARGET_DIR}/etc/fw_env.config"
 
 # Mountpoints for fixed p1 (/boot/firmware) and persistent p5 (/data)
@@ -50,8 +50,8 @@ tmpfs		/run		tmpfs	mode=0755,nosuid,nodev	0	0
 tmpfs		/var/log	tmpfs	mode=0755	0	0
 tmpfs		/var/lib/dhcpcd	tmpfs	mode=0755	0	0
 sysfs		/sys		sysfs	defaults	0	0
-/dev/mmcblk0p1	/boot/firmware	vfat	defaults,nofail	0	2
-/dev/mmcblk0p5	/data		ext4	defaults,nofail	0	2
+/dev/mmcblk0p1	/boot/firmware	vfat	ro,nofail	0	0
+LABEL=data	/data		ext4	defaults,nofail	0	2
 EOF
 
 # Redirect /etc/dropbear to writable /tmp/dropbear on RO rootfs
@@ -59,6 +59,23 @@ rm -rf "${TARGET_DIR}/etc/dropbear"
 ln -sf /tmp/dropbear "${TARGET_DIR}/etc/dropbear"
 
 mkdir -p "${TARGET_DIR}/etc/init.d"
+cat <<'EOF' > "${TARGET_DIR}/etc/init.d/S20powersave"
+#!/bin/sh
+case "$1" in
+    start)
+        for gov in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
+            if [ -w "$gov" ]; then
+                echo powersave > "$gov" 2>/dev/null || true
+            fi
+        done
+        ;;
+    stop|restart)
+        ;;
+esac
+exit 0
+EOF
+chmod +x "${TARGET_DIR}/etc/init.d/S20powersave"
+
 cat <<'EOF' > "${TARGET_DIR}/etc/init.d/S49dropbear-ro"
 #!/bin/sh
 case "$1" in
