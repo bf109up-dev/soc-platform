@@ -2,7 +2,7 @@
 
 > 최종 업데이트: 2026-12-28 07:03 KST  
 > 현재 HEAD: `7f9a8cbd47` (`main`; Phase 2.5 실기 전 부트·`fw_env.config`·롤백 수정 및 증분 재빌드 검증 완료)  
-> 설계·로드맵 기준서: [implementation_plan.md](implementation_plan.md) | 아키텍처 검토: [soc_platform_review.md](soc_platform_review.md) | Phase 2.5 OTA 정리: [U-Boot_AB_Recovery_RAUC_빌드.md](U-Boot_AB_Recovery_RAUC_%EB%B9%8C%EB%93%9C.md) | 통합 사전 감사: [SW_플랫폼_통합.md](SW_%ED%94%8C%EB%9E%AB%ED%8F%BC_%ED%86%B5%ED%95%A9.md) | 마이그레이션 전략: [migration_strategy.md](migration_strategy.md)  
+> 설계·로드맵 기준서: [implementation_plan.md](implementation_plan.md) | 아키텍처 검토: [soc_platform_review.md](soc_platform_review.md) | Phase 2.5 OTA 구조/검증: [ota_ab_recovery_architecture.md](ota_ab_recovery_architecture.md) | 통합 사전 감사: [SW_플랫폼_통합.md](SW_%ED%94%8C%EB%9E%AB%ED%8F%BC_%ED%86%B5%ED%95%A9.md) | 마이그레이션 전략: [migration_strategy.md](migration_strategy.md)  
 > 승계 이력: `RPI 개발` 채팅(보관/Archived, Phase 0~2 기준선) · `SoC 공용플랫폼 개발 검토` 채팅(이전 후 삭제)
 
 ## 1. 보드 × OS × 기능 매트릭스

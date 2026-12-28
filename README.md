@@ -7,7 +7,7 @@
 - [docs/progress.md](docs/progress.md) — 보드 × OS × 기능 진행 현황판 및 체크리스트
 - [docs/implementation_plan.md](docs/implementation_plan.md) — 아키텍처, 파티션/OTA 구조, 단계별 로드맵
 - [docs/build_log.md](docs/build_log.md) — 보드/타겟별 빌드 소요 시간 및 트러블슈팅 로그
-- [docs/U-Boot_AB_Recovery_RAUC_빌드.md](docs/U-Boot_AB_Recovery_RAUC_%EB%B9%8C%EB%93%9C.md) — Phase 2.5 `U-Boot + A/B + Recovery + RAUC` 구현 및 검증 정리
+- [docs/ota_ab_recovery_architecture.md](docs/ota_ab_recovery_architecture.md) — RPi 3 · ODROID 공용 `U-Boot + A/B + Recovery + RAUC` 구조, 설계 및 빌드 검증 정리
 - [docs/soc_platform_review.md](docs/soc_platform_review.md) — 다중 SoC/OS 확장 아키텍처 및 `linux-6.12-cip` / Yocto 6.0 (`Wrynose`) 검토
 - [docs/SW_플랫폼_통합.md](docs/SW_%ED%94%8C%EB%9E%AB%ED%8F%BC_%ED%86%B5%ED%95%A9.md) / [docs/migration_strategy.md](docs/migration_strategy.md) — `6.12-cip` + `Wrynose` 사전 감사 및 단계별 전환·테스트 전략
 - [docs/remote_debug_environment.md](docs/remote_debug_environment.md) — 원격 디버그(`T14 → T440s → 보드 + 스마트 플러그`) 및 Edge AI 구성

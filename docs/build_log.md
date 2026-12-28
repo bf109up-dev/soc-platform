@@ -66,7 +66,7 @@
 | `rpi3-ab-buildroot` | 2차 (증분) | `2026-12-28 06:03:00 ~ 06:03:14` | **0m 14s** | ✅ 완료 (`exit 0`) | `7f9a8cbd47` 반영 (사전 `uboot.env` 제거, `panic=10`/`reset` 롤백, `watchdog=on`/`gpu_mem=32`) |
 | `rpi3-ota-yocto` | 2차 (증분) | `2026-12-28 06:03:14 ~ 06:09:10` | **5m 56s** | ✅ 완료 (`exit 0`) | `7f9a8cbd47` 반영 (`libubootenv_%.bbappend` `/etc/fw_env.config`, `plat-fw-bundle.bb` `${THISDIR}` 상대경로) |
 
-*(상세 구현·5파티션 검증·RAUC 서명 검증 내역은 [U-Boot_AB_Recovery_RAUC_빌드.md](U-Boot_AB_Recovery_RAUC_%EB%B9%8C%EB%93%9C.md) 참조)*
+*(상세 구현·5파티션 검증·RAUC 서명 검증 내역은 [ota_ab_recovery_architecture.md](ota_ab_recovery_architecture.md) 참조)*
 
 ---
 
