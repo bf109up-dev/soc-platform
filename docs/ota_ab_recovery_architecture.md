@@ -118,6 +118,34 @@ Offset:  0        16 MiB        80 MiB         592 MiB        1104 MiB       136
   - 비활성 부트 파티션에 새 부트로더(`BL1/BL2/U-Boot`)를 기록·검증한 뒤 `EXT_CSD` 레지스터 1회 변경으로 원자적 전환하며, **RAUC `type=boot-emmc`**가 이를 기본 지원합니다.
   - 단, `boot0`↔`boot1` 전환은 쓰기 중 정전에는 안전하지만 **새 U-Boot 자체 버그에 대한 자동 롤백은 대부분 SoC Boot ROM이 지원하지 않으므로**, 부트로더 업데이트는 실기 검증된 빌드만 보수적으로 배포해야 합니다.
 
+### 3-5. Multi-Bank FWU (`BLx + U-Boot` A/B · Full-Stack A/B) 추가 구현 시 고려사항
+
+`BL2`/`FIP`(`BL31`+`BL32`+`BL33/U-Boot`)까지 A/B로 확장하는 **Multi-Bank FWU** (Arm `PSA FWU` / `TF-A FWU`, Android 진영의 **Full A/B**)를 도입할 때는 아래 6가지를 반드시 설계에 포함해야 합니다.
+
+1. **불변 1차 로더(`BL1`/Boot ROM)와 이중화된 FWU Metadata**
+   - `BL1`(또는 고정 `BL2`)이 파일시스템 밖 raw/전용 파티션의 **FWU Metadata (Primary + Backup 2벌, CRC32 보호)**를 읽어 `active_index`, `previous_active_index`, `bank_state`(`Accepted`/`Valid`/`Invalid`)를 판별해야 합니다.
+   - `BL1` 자체는 불변(ROM 또는 쓰기 금지)으로 남고, 실제 A/B 교체 대상은 `FIP_A` / `FIP_B`(`BL31`+`BL32`+`U-Boot`)입니다.
+2. **부트로더 단계부터 하드웨어 워치독 연계 (무응답 자동 롤백)**
+   - 새 `FIP`/`U-Boot`가 초기화 중 멈추면(hang) 리눅스 커널까지 도달하지 못하므로, **`BL2` 또는 초기 부트로더 단계에서 하드웨어 워치독을 활성화**해야 강제 리셋 → 시도 횟수 소진 → `previous_active_index` 자동 롤백 루프가 닫힙니다.
+3. **Trial → Accepted 확정 시점은 반드시 Linux 헬스체크 이후**
+   - U-Boot 프롬프트/로딩만 성공했다고 `Accepted`로 확정하면 커널 ABI·DTB 불일치로 Linux가 못 뜰 때 롤백이 불가능해집니다.
+   - **Linux 부팅 및 핵심 서비스 헬스체크 통과 후** 유저스페이스에서 FWU `Accepted` + RAUC `mark-good`을 함께 확정해야 합니다.
+4. **Secure Boot & Anti-Rollback(OTP/NV Counter) 갱신 순서 주의**
+   - 보안 버전(Anti-Rollback) 카운터를 올리는 구조라면, **반드시 `Accepted` 확정 이후**에 fuse/NV counter를 증가시켜야 합니다. `Trial` 단계에서 먼저 올리면 롤백 시 구버전 부트로더가 서명/버전 검증에 막혀 영구 브릭이 됩니다.
+5. **부트로더 ↔ OS 간 인터페이스 하위 호환성 유지**
+   - 업데이트/롤백 과정에서 "새 U-Boot + 구 OS" 또는 "구 U-Boot + 새 OS" 조합이 발생할 수 있으므로, `boot.scr` 호출 규약, `uboot.env`/BCB 구조, DTB/커널 인자 계약을 하위 호환되게 유지해야 합니다.
+6. **Multi-Bank FWU 환경의 2단계 Recovery 설계**
+   - **OS 레벨 Recovery (`p4`/`p5` RO Recovery OS 유지)**: `FIP_A` 또는 `FIP_B` 중 하나라도 U-Boot까지 기동되면 기존 RO Recovery OS로 진입해 원격(SSH/UART)에서 OS 슬롯과 **비활성 부트로더 뱅크(`FIP` / `boot0`·`boot1`)**를 함께 재플래싱.
+   - **부트로더 레벨 Recovery (Bank A · B 동시 손상 시)**: 불변 `BL1`/`BL2`가 **Golden Recovery FIP**(최소 U-Boot + Fastboot/DFU/TFTP/UART)로 폴백하거나, 최후의 보루로 SoC 내장 Boot ROM 모드(USB MaskROM / DFU / Qualcomm EDL `qdl` / SD 부팅 스위치)를 통해 호스트에서 복구.
+7. **보드별 적용성 및 구현 예상 기간**
+
+| 방식 / 단계 | 대상 보드 | 예상 기간 | 비고 |
+| :--- | :--- | :---: | :--- |
+| **OS A/B 유지 (현재)** | **RPi 3 (SD)** | 완료 | 비공개 Boot ROM·EEPROM 부재로 Multi-Bank FWU 부적합 (`p1` 고정 유지) |
+| **실용적 Bootloader A/B**<br/>(`RAUC type=boot-emmc`) | **ODROID-C2 / XU4 (eMMC)** | **3 ~ 5일** | `boot0`/`boot1` 원자적 교체 *(정전 안전, Boot ROM 자동 롤백은 사전 검증으로 보완)* |
+| **정식 Multi-Bank FWU PoC**<br/>(`TF-A PSA_FWU` + `U-Boot FWU`) | **QEMU `arm64`** *(학습/검증)* | **3 ~ 5일** | `FWU Metadata` + `FIP_A/B` + `Trial→Accepted` + 워치독 롤백 전체 검증 |
+| **실기 정식 Multi-Bank FWU**<br/>(+ Golden Recovery + 워치독) | **TF-A FWU 지원 SoC**<br/>*(i.MX8/9, STM32MP, 일부 Rockchip 등)* | **2 ~ 4주**<br/>*(Secure Boot·Anti-Rollback 포함 시 +1~2주)* | `PSA_FWU_SUPPORT` + `CONFIG_FWU_MULTI_BANK_UPDATE` 정식 적용 *(ODROID 비지원 SoC 직접 포팅은 1~2개월+로 비권장)* |
+
 ---
 
 ## 4. 부팅 · 업데이트 · 자동 롤백 상태 전이 (전 보드 공통)
