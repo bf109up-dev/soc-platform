@@ -297,19 +297,37 @@ out/ota/sdcard-ab.img5 2785280 3309567  524288  256M Linux filesystem      (data
 
 ---
 
-## 9. 향후 고도화 및 ODROID OTA 확장 로드맵
+## 9. 단계별 구현 계획 (Implementation Plan)
 
-1. **`p1` 완전 RO 달성 (전 보드 공용 Raw 이중화 env / BCB 이전)**
-   - 현재 `CONFIG_ENV_IS_IN_FAT=y`는 매 부팅마다 `p1` 단일 `uboot.env`에 쓰기가 발생합니다.
-   - 향후 `CONFIG_ENV_IS_IN_MMC` + `CONFIG_SYS_REDUNDAND_ENVIRONMENT` (또는 `CONFIG_ANDROID_AB` + `misc`/BCB)로 이전할 때, ODROID raw 부트로더(`0..4 MiB`)와 겹치지 않도록 **`14 MiB` / `15 MiB` (즉 `p1` `16 MiB` 직전 상단)** 또는 전용 raw 파티션으로 전 보드 오프셋을 통일합니다.
-2. **하드웨어 워치독 클라이언트 연계**
-   - RPi 3(`dtparam=watchdog=on`) 및 ODROID SoC 워치독(`meson_gxbb_wdt` / `s3c2410_wdt`)에 대해 Yocto `systemd` `RuntimeWatchdogSec`, Buildroot `watchdog` 데몬, 또는 U-Boot `CONFIG_WDT`를 연결해 무응답(silent hang) 시 자동 롤백 루프를 완성합니다.
-3. **ODROID OTA 확장 순서 (`C2 → XU4 → C1`)**
-   - 각 보드별 `sd_fusing.sh` + 순수 MBR(`p4` Extended → `p5` recovery, `p6` data) `genimage` 설정 작성
-   - `boot.scr` 공용 템플릿화(`booti`/`bootz`/`bootm`, 슬롯 `/boot/` DTB 로드, `mmcblk0`/`mmcblk1` 및 `ttyAML0`/`ttySAC2` 치환)
-   - `LABEL=data` / `LABEL=boot` 기반 `fstab` 통합 및 `system-odroid-*.conf` 추가
-4. **헬스체크 기반 `mark-good` 고도화**
-   - 단순 부팅 완료가 아니라 네트워크·`/data` 마운트·`fw-hello`/핵심 서비스 정상 동작 확인 후 `rauc status mark-good` 호출
+실제 코드 적용 전 검토용 단계별 구현 계획입니다. 각 단계는 이전 단계의 실기/빌드 검증 통과 후 순차 진행합니다.
+
+### Stage 1. RPi 3 현 기준선(`7f9a8cbd47`) 실기 1차 검증
+- **목표**: 현재 빌드된 `out/ota/sdcard-ab.img`의 기본 부팅·업데이트·롤백·복구 동작 확인
+- **확인 항목**:
+  - `Hybrid MBR+GPT` + `p1` `16 MiB` 오프셋 첫 부팅 및 `boot.scr`의 `uboot.env` 자동 생성
+  - `A → B` (`Buildroot ↔ Yocto`) RAUC 번들 설치 및 `mark-good` (`BOOT_*_LEFT=3`)
+  - 의도적 커널 손상/실패 시 `reset` → 카운터 소진 → 반대 슬롯 자동 롤백
+  - `fw_setenv boot_target recovery && reboot` → `p4` RO Recovery 진입 및 `rauc install` 동작 확인
+
+### Stage 2. RPi 3 OTA 안정성 고도화 (`p1` 완전 RO · 워치독 · 헬스체크 · DTB A/B)
+
+| 하위 단계 | 작업 내용 | 주요 수정 대상 파일 | 완료 기준 |
+| :--- | :--- | :--- | :--- |
+| **2-A. `p1` 완전 RO + Raw 이중화 env** | `CONFIG_ENV_IS_IN_FAT` 제거 → `CONFIG_ENV_IS_IN_MMC` + `CONFIG_SYS_REDUNDAND_ENVIRONMENT` (`14 MiB` / `15 MiB` 이중 뱅크), `/boot/firmware` `ro` 마운트 전환 | `common/ota/uboot-ab.fragment`, `common/ota/fw_env.config`, `post-build-ab.sh`, `post-build-recovery.sh`, `base-files_%.bbappend` | 정상·시험 부팅 시 `p1` FAT32 쓰기 0회, `fw_printenv`/`fw_setenv` 이중 뱅크 동작 |
+| **2-B. 하드웨어 워치독 클라이언트 연계** | Yocto `systemd` `RuntimeWatchdogSec=15s`, Buildroot `watchdog` 데몬 활성화 *(필요 시 U-Boot `CONFIG_WDT` 검토)* | `targets/yocto/meta-plat-ota/`, `targets/buildroot/external/configs/rpi3_ab_defconfig`, `post-build-ab.sh` | 커널/유저스페이스 hang 유발 시 워치독 강제 리셋 → 자동 롤백 확인 |
+| **2-C. 헬스체크 `mark-good` & 슬롯별 DTB** | 네트워크·`/data` 마운트·`fw-hello` 검증 후 `mark-good` 실행, `boot.scr`에서 슬롯 `/boot/*.dtb` `ext4load`, `fstab`을 `LABEL=data` 기반으로 일반화 | `common/ota/boot-rpi3.cmd`, `post-build-ab.sh`, `meta-plat-ota/` | 헬스체크 실패 시 `mark-good` 차단 및 롤백, 슬롯 DTB 독립 로드 확인 |
+| **2-D. Recovery 안전모드 & 오프라인 갱신** | `p4` 부팅 인자에 `maxcpus=1` + CPU `powersave` 적용, 확정(`good`) A/B에서 `p4` 오프라인 갱신 + read-back SHA-256 검증 스크립트 추가 | `common/ota/boot-rpi3.cmd`, `post-build-recovery.sh`, `common/ota/` | Recovery 저부하 부팅 확인 및 A/B→`p4` 오프라인 업데이트 검증 |
+
+### Stage 3. ODROID (`C2 → XU4 → C1`) 공용 OTA 확장
+- **핵심 원칙**: ODROID `sd_fusing.sh`(LBA 1+ `BL1`)와 충돌을 피하기 위해 **순수 MBR (`p4` Extended → `p5` recovery, `p6` data)** 및 `LABEL=data` `fstab` 적용
+- **세부 작업**:
+  1. **ODROID-C2 (`aarch64`, `Buildroot ↔ Yocto`)**: `genimage-odroid-c2-ab.cfg`(순수 MBR), `system-odroid-c2.conf`(`compatible=soc-platform-odroid-c2`), `boot-odroid-c2.cmd`(`fitImage` `bootm` 우선 / `Image`+DTB `booti` 폴백, `ttyAML0`), `sd_fusing.sh` 연동
+  2. **ODROID-XU4 (`armv7l` `armhf`, Buildroot 우선)**: `genimage-odroid-xu4-ab.cfg`, `system-odroid-xu4.conf`, `boot-odroid-xu4.cmd`(`zImage`+DTB `bootz`, `ttySAC2`), `BL1/BL2/TZSW` fusing 연동
+  3. **ODROID-C1 (`armv7l`, Buildroot 전용)**: `armel`→`armhf` 점검 후 동일 순수 MBR A/B + Recovery 구조 적용
+
+### Stage 4. Bootloader A/B & Multi-Bank FWU (선택 / 장기 확장)
+- **4-A. ODROID-C2/XU4 eMMC 실기 (`3 ~ 5일`)**: eMMC `boot0`/`boot1` Boot ROM 전환 확인 → RAUC `type=boot-emmc` 슬롯 및 번들 통합 → Recovery에서 비활성 `boot0`/`boot1` 재플래싱 검증
+- **4-B. 정식 Multi-Bank FWU PoC (`3 ~ 5일`, QEMU `arm64`)**: `TF-A PSA_FWU_SUPPORT` + `U-Boot CONFIG_FWU_MULTI_BANK_UPDATE` + 이중 `FWU Metadata` + `BL2` 워치독 + 2단계 Recovery 전체 흐름 검증 후 추후 TF-A 지원 상용 SoC(`2 ~ 4주`)에 이식
 
 ---
 
