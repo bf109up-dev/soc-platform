@@ -33,6 +33,13 @@ case "${BOARD}" in
         DTBS=("meson-gxbb-odroidc2.dtb")
         BUILD_DIR="${ROOT_DIR}/targets/yocto/build-odroid-c2"
         ;;
+    odroid-c2-ota)
+        KAS_FILE="/workspace/targets/yocto/kas/base/scarthgap.yml:/workspace/targets/yocto/kas/board/odroid-c2.yml:/workspace/targets/yocto/kas/features/ota-rauc.yml:/workspace/targets/yocto/kas/board/odroid-c2-ota.yml"
+        MACHINE="hardkernel-odroidc2"
+        DTBS=("meson-gxbb-odroidc2.dtb")
+        BUILD_DIR="${ROOT_DIR}/targets/yocto/build-odroid-c2-ota"
+        "${ROOT_DIR}/common/ota/gen-dev-keys.sh"
+        ;;
     odroid-xu4)
         echo "[ERROR] Yocto kas config for odroid-xu4 is not yet enabled (add meta-odroid + kas/board/odroid-xu4.yml)."
         exit 1
@@ -43,7 +50,7 @@ case "${BOARD}" in
         ;;
     *)
         echo "[ERROR] Unsupported BOARD for Yocto: ${BOARD}"
-        echo "Supported: rpi3, rpi4, odroid-c2 (planned: odroid-xu4)"
+        echo "Supported: rpi3, rpi3-ota, rpi4, odroid-c2, odroid-c2-ota (planned: odroid-xu4)"
         exit 1
         ;;
 esac
@@ -71,11 +78,11 @@ fi
 
 if [[ -n "${WIC_IMG}" && -f "${WIC_IMG}" ]]; then
     cp -f "${WIC_IMG}" "${OUT_DIR}/sdcard.img"
-elif [[ "${BOARD}" != "rpi3-ota" ]]; then
+elif [[ "${BOARD}" != "rpi3-ota" && "${BOARD}" != "odroid-c2-ota" ]]; then
     echo "[WARN] Uncompressed .wic image not found in ${DEPLOY_DIR}"
 fi
 
-# Phase 2.5 OTA artifacts (rootfs.ext4 + signed .raucb bundle)
+# Phase 2.5 / Stage 3 OTA artifacts (rootfs.ext4 + signed .raucb bundle)
 if [[ "${BOARD}" == "rpi3-ota" ]]; then
     mkdir -p "${ROOT_DIR}/out/ota" "${ROOT_DIR}/out/rpi3/yocto-ota"
     EXT4_IMG="${DEPLOY_DIR}/plat-fw-image-${MACHINE}.rootfs.ext4"
@@ -89,6 +96,22 @@ if [[ "${BOARD}" == "rpi3-ota" ]]; then
     if [[ -f "${RAUC_BUNDLE}" ]]; then
         cp -f "${RAUC_BUNDLE}" "${ROOT_DIR}/out/rpi3/yocto-ota/yocto-rpi3.raucb"
         cp -f "${RAUC_BUNDLE}" "${ROOT_DIR}/out/ota/yocto-rpi3.raucb"
+    else
+        echo "[WARN] RAUC bundle not found in ${DEPLOY_DIR}"
+    fi
+elif [[ "${BOARD}" == "odroid-c2-ota" ]]; then
+    mkdir -p "${ROOT_DIR}/out/ota/odroid-c2" "${ROOT_DIR}/out/odroid-c2/yocto-ota"
+    EXT4_IMG="${DEPLOY_DIR}/plat-fw-image-${MACHINE}.rootfs.ext4"
+    if [[ ! -f "${EXT4_IMG}" ]]; then
+        EXT4_IMG="$(find "${DEPLOY_DIR}" -maxdepth 1 -name "plat-fw-image-${MACHINE}*.ext4" ! -name "*.bz2" | head -n 1 || true)"
+    fi
+    if [[ -n "${EXT4_IMG}" && -f "${EXT4_IMG}" ]]; then
+        cp -f "${EXT4_IMG}" "${ROOT_DIR}/out/odroid-c2/yocto-ota/rootfs.ext4"
+    fi
+    RAUC_BUNDLE="${DEPLOY_DIR}/plat-fw-bundle-${MACHINE}.raucb"
+    if [[ -f "${RAUC_BUNDLE}" ]]; then
+        cp -f "${RAUC_BUNDLE}" "${ROOT_DIR}/out/odroid-c2/yocto-ota/yocto-odroid-c2.raucb"
+        cp -f "${RAUC_BUNDLE}" "${ROOT_DIR}/out/ota/odroid-c2/yocto-odroid-c2.raucb"
     else
         echo "[WARN] RAUC bundle not found in ${DEPLOY_DIR}"
     fi

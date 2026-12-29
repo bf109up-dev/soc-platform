@@ -54,9 +54,51 @@ case "${BOARD}" in
         DTBS=("meson8b-odroidc1.dtb")
         OUT_WORK="${ROOT_DIR}/targets/buildroot/output-${BOARD}"
         ;;
+    odroid-c2-ab)
+        DEFCONFIG="odroid-c2_ab_defconfig"
+        KERNEL_IMG="Image"
+        DTBS=("meson-gxbb-odroidc2.dtb")
+        OUT_WORK="${ROOT_DIR}/targets/buildroot/output-odroid-c2-ab"
+        "${ROOT_DIR}/common/ota/gen-dev-keys.sh"
+        ;;
+    odroid-c2-recovery)
+        DEFCONFIG="odroid-c2_recovery_defconfig"
+        KERNEL_IMG="Image"
+        DTBS=("meson-gxbb-odroidc2.dtb")
+        OUT_WORK="${ROOT_DIR}/targets/buildroot/output-odroid-c2-recovery"
+        "${ROOT_DIR}/common/ota/gen-dev-keys.sh"
+        ;;
+    odroid-xu4-ab)
+        DEFCONFIG="odroid-xu4_ab_defconfig"
+        KERNEL_IMG="zImage"
+        DTBS=("exynos5422-odroidxu4.dtb")
+        OUT_WORK="${ROOT_DIR}/targets/buildroot/output-odroid-xu4-ab"
+        "${ROOT_DIR}/common/ota/gen-dev-keys.sh"
+        ;;
+    odroid-xu4-recovery)
+        DEFCONFIG="odroid-xu4_recovery_defconfig"
+        KERNEL_IMG="zImage"
+        DTBS=("exynos5422-odroidxu4.dtb")
+        OUT_WORK="${ROOT_DIR}/targets/buildroot/output-odroid-xu4-recovery"
+        "${ROOT_DIR}/common/ota/gen-dev-keys.sh"
+        ;;
+    odroid-c1-ab)
+        DEFCONFIG="odroid-c1_ab_defconfig"
+        KERNEL_IMG="zImage"
+        DTBS=("meson8b-odroidc1.dtb")
+        OUT_WORK="${ROOT_DIR}/targets/buildroot/output-odroid-c1-ab"
+        "${ROOT_DIR}/common/ota/gen-dev-keys.sh"
+        ;;
+    odroid-c1-recovery)
+        DEFCONFIG="odroid-c1_recovery_defconfig"
+        KERNEL_IMG="zImage"
+        DTBS=("meson8b-odroidc1.dtb")
+        OUT_WORK="${ROOT_DIR}/targets/buildroot/output-odroid-c1-recovery"
+        "${ROOT_DIR}/common/ota/gen-dev-keys.sh"
+        ;;
     *)
         echo "[ERROR] Unsupported BOARD for Buildroot: ${BOARD}"
-        echo "Supported: rpi3, rpi4, odroid-c2, odroid-xu4, odroid-c1"
+        echo "Supported: rpi3, rpi4, rpi3-ab, rpi3-recovery, odroid-c2, odroid-c2-ab, odroid-c2-recovery, odroid-xu4, odroid-xu4-ab, odroid-xu4-recovery, odroid-c1, odroid-c1-ab, odroid-c1-recovery"
         exit 1
         ;;
 esac
@@ -93,6 +135,12 @@ if [[ -f "${OUT_WORK}/images/buildroot-rpi3.raucb" ]]; then
     mkdir -p "${ROOT_DIR}/out/ota"
     cp -f "${OUT_WORK}/images/buildroot-rpi3.raucb" "${ROOT_DIR}/out/ota/buildroot-rpi3.raucb"
 fi
+for rauc_board in odroid-c2 odroid-xu4 odroid-c1; do
+    if [[ -f "${OUT_WORK}/images/buildroot-${rauc_board}.raucb" ]]; then
+        mkdir -p "${ROOT_DIR}/out/ota/${rauc_board}"
+        cp -f "${OUT_WORK}/images/buildroot-${rauc_board}.raucb" "${ROOT_DIR}/out/ota/${rauc_board}/buildroot-${rauc_board}.raucb"
+    fi
+done
 if [[ -f "${OUT_WORK}/images/${KERNEL_IMG}" ]]; then
     cp -f "${OUT_WORK}/images/${KERNEL_IMG}" "${OUT_DIR}/${KERNEL_IMG}"
 fi

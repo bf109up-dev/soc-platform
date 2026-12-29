@@ -23,11 +23,11 @@ help:
 	@echo "  make yocto             Build Yocto (scarthgap) image -> out/$(BOARD)/yocto/"
 	@echo "  make qemu-buildroot    Boot Buildroot image in QEMU (when supported by BOARD)"
 	@echo "  make qemu-yocto        Boot Yocto image in QEMU (when supported by BOARD)"
-	@echo "  make ota               Build Phase 2.5 A/B + Recovery + RAUC bundles -> out/ota/"
-	@echo "  make ota-buildroot-ab  Build Buildroot RPi 3 A/B + U-Boot + RAUC bundle"
-	@echo "  make ota-recovery      Build Buildroot RPi 3 RO recovery OS (p4)"
-	@echo "  make ota-yocto         Build Yocto RPi 3 OTA rootfs + RAUC bundle"
-	@echo "  make ota-image         Assemble 5-partition out/ota/sdcard-ab.img"
+	@echo "  make ota               Build A/B + Recovery + RAUC bundles for BOARD=$(BOARD)"
+	@echo "  make ota-buildroot-ab  Build Buildroot $(BOARD) A/B + U-Boot + RAUC bundle"
+	@echo "  make ota-recovery      Build Buildroot $(BOARD) RO recovery OS"
+	@echo "  make ota-yocto         Build Yocto $(BOARD) OTA rootfs + RAUC bundle (rpi3, odroid-c2)"
+	@echo "  make ota-image         Assemble A/B sdcard-ab.img for BOARD=$(BOARD)"
 	@echo "  make flash             Flash image to SD/eMMC (requires TARGET_IMG=... DEVICE=/dev/sdX)"
 	@echo "  make serial            Open UART serial console (SERIAL_PORT=/dev/ttyUSB0 BAUD=115200)"
 	@echo "  make clean-out         Remove generated images in out/$(BOARD)/"
@@ -54,16 +54,20 @@ qemu-yocto:
 	@./scripts/qemu.sh yocto "$(BOARD)"
 
 ota-buildroot-ab: docker-buildroot
-	@BOARD="rpi3-ab" ./scripts/log-build.sh "rpi3-ab-buildroot" env BOARD="rpi3-ab" ./targets/buildroot/build.sh
+	@BOARD="$(BOARD)-ab" ./scripts/log-build.sh "$(BOARD)-ab-buildroot" env BOARD="$(BOARD)-ab" ./targets/buildroot/build.sh
 
 ota-recovery: docker-buildroot
-	@BOARD="rpi3-recovery" ./scripts/log-build.sh "rpi3-recovery-buildroot" env BOARD="rpi3-recovery" ./targets/buildroot/build.sh
+	@BOARD="$(BOARD)-recovery" ./scripts/log-build.sh "$(BOARD)-recovery-buildroot" env BOARD="$(BOARD)-recovery" ./targets/buildroot/build.sh
 
 ota-yocto: docker-yocto
-	@BOARD="rpi3-ota" ./scripts/log-build.sh "rpi3-ota-yocto" env BOARD="rpi3-ota" ./targets/yocto/build.sh
+	@if [ "$(BOARD)" = "rpi3" ] || [ "$(BOARD)" = "odroid-c2" ]; then \
+		BOARD="$(BOARD)-ota" ./scripts/log-build.sh "$(BOARD)-ota-yocto" env BOARD="$(BOARD)-ota" ./targets/yocto/build.sh; \
+	else \
+		echo "[SKIP] Yocto OTA not enabled for BOARD=$(BOARD) (Buildroot-only A/B)."; \
+	fi
 
 ota-image:
-	@./scripts/build-ota-image.sh
+	@BOARD="$(BOARD)" ./scripts/build-ota-image.sh
 
 ota: ota-buildroot-ab ota-recovery ota-yocto ota-image
 

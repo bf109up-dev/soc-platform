@@ -1,11 +1,26 @@
 #!/bin/sh
 set -eu
 
-# Offline recovery partition updater (Stage 2-D).
+# Offline recovery partition updater (Stage 2-D / Stage 3 multi-board).
 # Usage: update-recovery.sh <recovery.ext4> [expected_sha256]
-# Optional env: RECOVERY_DEV (default: /dev/mmcblk0p4)
+# Optional env: RECOVERY_DEV (auto-detected from /etc/rauc/system.conf if unset:
+#   RPi 3 hybrid -> p4, ODROID pure MBR -> p5)
 
-RECOVERY_DEV="${RECOVERY_DEV:-/dev/mmcblk0p4}"
+if [ -z "${RECOVERY_DEV:-}" ]; then
+    if [ -r /etc/rauc/system.conf ]; then
+        RAUC_COMPAT="$(awk -F= '/^[[:space:]]*compatible[[:space:]]*=/{gsub(/[[:space:]]/,"",$2); print $2; exit}' /etc/rauc/system.conf)"
+        SLOT0_DEV="$(awk -F= '/^[[:space:]]*device[[:space:]]*=/{gsub(/[[:space:]]/,"",$2); print $2; exit}' /etc/rauc/system.conf)"
+        DEV_PREFIX="$(printf '%s' "$SLOT0_DEV" | sed -E 's/p?[0-9]+$//')"
+        case "$RAUC_COMPAT" in
+            *odroid*) REC_PART="p5" ;;
+            *)        REC_PART="p4" ;;
+        esac
+        if [ -n "$DEV_PREFIX" ]; then
+            RECOVERY_DEV="${DEV_PREFIX}${REC_PART}"
+        fi
+    fi
+    RECOVERY_DEV="${RECOVERY_DEV:-/dev/mmcblk0p4}"
+fi
 
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then
     echo "Usage: $0 <recovery.ext4> [expected_sha256]" >&2

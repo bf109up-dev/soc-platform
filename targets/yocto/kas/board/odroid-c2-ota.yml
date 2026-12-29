@@ -1,0 +1,15 @@
+header:
+  version: 14
+
+target: plat-fw-bundle
+
+local_conf_header:
+  odroid_c2_ota: |
+    RAUC_SYSTEM_CONF = "system-odroid-c2.conf"
+    RAUC_BUNDLE_COMPATIBLE = "soc-platform-odroid-c2"
+    PREFERRED_PROVIDER_u-boot-fw-utils = "u-boot-fw-utils"
+    # Keep kernel fitImage inside each slot's /boot/ for atomic A/B updates
+    RDEPENDS:${KERNEL_PACKAGE_NAME}-base = "kernel-image-fitimage"
+    IMAGE_INSTALL:append = " kernel-image-fitimage u-boot-fw-utils"
+    IMAGE_ROOTFS_EXTRA_SPACE = "32768"
+    IMAGE_OVERHEAD_FACTOR = "1.2"
